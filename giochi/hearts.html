@@ -1,0 +1,1433 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#10131a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Giochi" />
+  <link rel="manifest" href="../manifest.json" />
+  <link rel="apple-touch-icon" href="../icons/apple-touch-icon.png" />
+  <title>Hearts</title>
+  <link rel="stylesheet" href="../shared.css" />
+  <style>
+    :root {
+      --felt-1: #6e1f2d;
+      --felt-2: #46121c;
+      --felt-3: #22070c;
+      --gold: #f1c978;
+      --gold-dim: rgba(241, 201, 120, 0.36);
+      --glass: rgba(28, 7, 12, 0.62);
+      --glass-border: rgba(255, 255, 255, 0.14);
+      --card-w: 76px;
+      --card-h: 106px;
+      --accent-heart: #ff6b6b;
+    }
+
+    body {
+      background:
+        radial-gradient(ellipse at 50% 34%, var(--felt-1) 0%, var(--felt-2) 56%, var(--felt-3) 100%);
+    }
+
+    .brand-icon {
+      background: linear-gradient(145deg, #8a2335, #3f0e17);
+      color: #ff8787;
+    }
+
+    .table-wrap {
+      padding: 10px 14px calc(12px + env(safe-area-inset-bottom));
+      justify-content: center;
+    }
+
+    .board-wrap {
+      width: 100%;
+      max-width: 1060px;
+      height: 100%;
+      display: grid;
+      grid-template-columns: minmax(98px, 148px) 1fr minmax(98px, 148px);
+      grid-template-rows: auto 1fr auto;
+      grid-template-areas:
+        ". north ."
+        "west center east"
+        "south south south";
+      gap: 10px;
+      align-items: center;
+      min-height: 0;
+    }
+
+    /* Player seats */
+    .seat {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+    }
+
+    .seat-north { grid-area: north; }
+    .seat-west { grid-area: west; }
+    .seat-east { grid-area: east; }
+    .seat-south {
+      grid-area: south;
+      width: 100%;
+      padding-bottom: 4px;
+    }
+
+    .player-badge {
+      display: inline-flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+      padding: 6px 14px;
+      border-radius: 12px;
+      background: rgba(16, 4, 8, 0.52);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.28);
+      transition: border-color 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
+      min-width: 96px;
+    }
+
+    .player-badge.active {
+      border-color: var(--gold);
+      background: rgba(48, 12, 20, 0.8);
+      box-shadow: 0 0 0 2px rgba(241, 201, 120, 0.35), 0 6px 18px rgba(0, 0, 0, 0.38);
+    }
+
+    .player-badge.winner-flash {
+      border-color: #69db7c;
+      box-shadow: 0 0 0 3px rgba(105, 219, 124, 0.45), 0 6px 20px rgba(0, 0, 0, 0.4);
+    }
+
+    .player-name {
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      color: #f8f4ec;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .player-scores {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 11px;
+      font-variant-numeric: tabular-nums;
+      color: rgba(248, 244, 236, 0.78);
+    }
+
+    .score-total {
+      font-weight: 700;
+      color: var(--gold);
+    }
+
+    .score-round {
+      padding: 1px 6px;
+      border-radius: 999px;
+      background: rgba(255, 107, 107, 0.2);
+      border: 1px solid rgba(255, 107, 107, 0.38);
+      color: #ffc9c9;
+      font-weight: 700;
+    }
+
+    .score-round.zero {
+      background: rgba(255, 255, 255, 0.06);
+      border-color: rgba(255, 255, 255, 0.12);
+      color: rgba(248, 244, 236, 0.55);
+    }
+
+    .mini-hand {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      height: 36px;
+    }
+
+    .mini-hand .mini-card {
+      width: 24px;
+      height: 34px;
+      border-radius: 4px;
+      background:
+        linear-gradient(135deg, rgba(255,255,255,0.08) 25%, transparent 25%) -5px 0,
+        linear-gradient(225deg, rgba(255,255,255,0.08) 25%, transparent 25%) -5px 0,
+        linear-gradient(160deg, #1b3b6f, #112447);
+      background-size: 10px 10px, 10px 10px, 100% 100%;
+      border: 1.5px solid #f0eadc;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+      margin-left: -14px;
+    }
+
+    .mini-hand .mini-card:first-child { margin-left: 0; }
+
+    .mini-hand.vertical {
+      flex-direction: column;
+      height: auto;
+      max-height: 150px;
+    }
+
+    .mini-hand.vertical .mini-card {
+      width: 34px;
+      height: 22px;
+      margin-left: 0;
+      margin-top: -13px;
+    }
+
+    .mini-hand.vertical .mini-card:first-child { margin-top: 0; }
+
+    /* Center Arena */
+    .center-arena {
+      grid-area: center;
+      position: relative;
+      width: 100%;
+      height: 100%;
+      min-height: 230px;
+      max-height: 390px;
+      border-radius: 26px;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      background:
+        radial-gradient(ellipse at center, rgba(130, 32, 49, 0.55) 0%, rgba(45, 9, 16, 0.42) 100%);
+      box-shadow: inset 0 4px 28px rgba(0, 0, 0, 0.35);
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      grid-template-rows: 1fr auto 1fr;
+      grid-template-areas:
+        ". trick-n ."
+        "trick-w center-info trick-e"
+        ". trick-s .";
+      place-items: center;
+      padding: 12px;
+      gap: 6px;
+    }
+
+    .trick-slot {
+      width: var(--card-w);
+      height: var(--card-h);
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .trick-slot[data-seat="2"] { grid-area: trick-n; }
+    .trick-slot[data-seat="1"] { grid-area: trick-w; }
+    .trick-slot[data-seat="3"] { grid-area: trick-e; }
+    .trick-slot[data-seat="0"] { grid-area: trick-s; }
+
+    .trick-slot .card {
+      position: relative;
+      inset: auto;
+      animation: playPop 0.18s cubic-bezier(0.2, 0.9, 0.3, 1.15);
+    }
+
+    .trick-slot.trick-win .card {
+      box-shadow: 0 0 0 3px #69db7c, 0 10px 26px rgba(105, 219, 124, 0.45);
+      transform: scale(1.06);
+    }
+
+    @keyframes playPop {
+      from { opacity: 0.4; transform: scale(0.84) translateY(8px); }
+      to { opacity: 1; transform: scale(1) translateY(0); }
+    }
+
+    .center-info {
+      grid-area: center-info;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      text-align: center;
+      padding: 4px 10px;
+      z-index: 4;
+    }
+
+    .status-pill {
+      padding: 5px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      background: rgba(16, 4, 8, 0.72);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      color: #f8f4ec;
+      white-space: nowrap;
+    }
+
+    .hearts-broken-tag {
+      font-size: 11px;
+      font-weight: 700;
+      color: #ff8787;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      opacity: 0;
+      transition: opacity 0.2s ease;
+    }
+
+    .hearts-broken-tag.show { opacity: 1; }
+
+    /* Player Hand (South) */
+    .south-meta {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      width: 100%;
+    }
+
+    .hand-row {
+      position: relative;
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      width: 100%;
+      min-height: calc(var(--card-h) + 22px);
+      padding: 16px 6px 2px;
+      overflow: visible;
+    }
+
+    .hand-row .card {
+      position: relative;
+      flex-shrink: 0;
+      cursor: pointer;
+      touch-action: manipulation;
+      transition: transform 0.15s ease, box-shadow 0.15s ease, opacity 0.15s ease, filter 0.15s ease;
+    }
+
+    .hand-row .card.playable {
+      cursor: pointer;
+    }
+
+    .hand-row .card.playable:hover {
+      transform: translateY(-10px);
+      box-shadow: 0 10px 20px rgba(0, 0, 0, 0.4), 0 0 0 1.5px rgba(241, 201, 120, 0.75);
+      z-index: 60 !important;
+    }
+
+    .hand-row .card.selected {
+      transform: translateY(-18px) !important;
+      box-shadow: 0 0 0 3px var(--gold), 0 12px 24px rgba(0, 0, 0, 0.48) !important;
+      z-index: 70 !important;
+    }
+
+    .hand-row .card.received {
+      box-shadow: 0 0 0 3px #74c0fc, 0 8px 20px rgba(116, 192, 252, 0.45);
+      transform: translateY(-8px);
+    }
+
+    .hand-row .card.unplayable {
+      filter: brightness(0.66) saturate(0.75);
+      opacity: 0.78;
+      cursor: default;
+    }
+
+    .hand-row .card .card-corner {
+      font-size: calc(var(--card-w) * 0.21);
+    }
+
+    .hand-row .card .card-corner .suit-sm {
+      font-size: calc(var(--card-w) * 0.19);
+    }
+
+    .pass-action-btn {
+      padding: 0 18px;
+      height: 38px;
+      font-size: 13px;
+      font-weight: 800;
+      border-radius: 999px;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.42);
+    }
+
+    /* Scoreboard / End modals */
+    .modal {
+      background: linear-gradient(180deg, #4f1420, #24070d);
+      max-width: 440px;
+    }
+
+    .scores-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 8px 0 18px;
+      font-size: 13px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .scores-table th,
+    .scores-table td {
+      padding: 7px 8px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+      text-align: center;
+    }
+
+    .scores-table th {
+      color: var(--gold);
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+    }
+
+    .scores-table td:first-child,
+    .scores-table th:first-child {
+      text-align: left;
+    }
+
+    .scores-table tr.is-you td {
+      font-weight: 800;
+      color: #fff;
+    }
+
+    .scores-table tr.is-leader td:last-child {
+      color: #69db7c;
+      font-weight: 800;
+    }
+
+    @media (max-width: 720px) {
+      .board-wrap {
+        grid-template-columns: 78px 1fr 78px;
+        gap: 6px;
+      }
+      .player-badge {
+        padding: 4px 8px;
+        min-width: 70px;
+      }
+      .player-name { font-size: 11px; }
+      .player-scores { font-size: 10px; gap: 4px; }
+      .mini-hand.vertical { max-height: 110px; }
+      .center-arena {
+        min-height: 190px;
+        border-radius: 18px;
+        padding: 8px;
+      }
+      .status-pill { font-size: 11px; padding: 4px 9px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header class="hud">
+      <div class="hud-left">
+        <a class="btn btn-icon" href="../index.html" title="Torna al menu" aria-label="Torna al menu">←</a>
+        <div class="brand">
+          <span class="brand-icon" aria-hidden="true">♥</span>
+          <span class="brand-text">HEARTS</span>
+        </div>
+        <div class="mode-switch" role="group" aria-label="Difficoltà">
+          <button class="mode-btn" data-diff="easy" type="button">Facile</button>
+          <button class="mode-btn active" data-diff="normal" type="button">Normale</button>
+          <button class="mode-btn" data-diff="hard" type="button">Difficile</button>
+        </div>
+      </div>
+
+      <div class="hud-center">
+        <div class="stat">
+          <span class="stat-label">Mano</span>
+          <span class="stat-value" id="statHand">1</span>
+        </div>
+        <div class="stat">
+          <span class="stat-label">Obiettivo</span>
+          <span class="stat-value">100</span>
+        </div>
+        <div class="stat">
+          <span class="stat-label">Vittorie</span>
+          <span class="stat-value" id="statWins">0</span>
+        </div>
+      </div>
+
+      <div class="hud-right">
+        <button class="btn" id="scoresBtn" type="button">Punti</button>
+        <button class="btn btn-primary" id="newGameBtn" type="button">Nuova</button>
+        <button class="btn btn-icon" id="soundBtn" type="button" title="Audio" aria-label="Attiva o disattiva audio">🔊</button>
+      </div>
+    </header>
+
+    <main class="table-wrap">
+      <div class="board-wrap" id="boardWrap">
+        <section class="seat seat-north" aria-label="Anna">
+          <div class="player-badge" id="badge-2">
+            <div class="player-name">Anna</div>
+            <div class="player-scores">
+              <span class="score-total" id="total-2">0</span>
+              <span class="score-round zero" id="round-2">+0</span>
+            </div>
+          </div>
+          <div class="mini-hand" id="mini-2"></div>
+        </section>
+
+        <section class="seat seat-west" aria-label="Marco">
+          <div class="player-badge" id="badge-1">
+            <div class="player-name">Marco</div>
+            <div class="player-scores">
+              <span class="score-total" id="total-1">0</span>
+              <span class="score-round zero" id="round-1">+0</span>
+            </div>
+          </div>
+          <div class="mini-hand vertical" id="mini-1"></div>
+        </section>
+
+        <section class="center-arena" aria-label="Tavolo di gioco">
+          <div class="trick-slot" data-seat="2" id="trick-2"></div>
+          <div class="trick-slot" data-seat="1" id="trick-1"></div>
+          <div class="center-info" id="centerInfo">
+            <div class="status-pill" id="statusPill">Seleziona 3 carte</div>
+            <button class="btn btn-primary pass-action-btn" id="passBtn" type="button" hidden>Passa 3 carte</button>
+            <button class="btn btn-primary pass-action-btn" id="nextHandBtn" type="button" hidden>Prossima mano</button>
+            <span class="hearts-broken-tag" id="heartsBrokenTag">♥ Cuori sbloccati</span>
+          </div>
+          <div class="trick-slot" data-seat="3" id="trick-3"></div>
+          <div class="trick-slot" data-seat="0" id="trick-0"></div>
+        </section>
+
+        <section class="seat seat-east" aria-label="Luca">
+          <div class="player-badge" id="badge-3">
+            <div class="player-name">Luca</div>
+            <div class="player-scores">
+              <span class="score-total" id="total-3">0</span>
+              <span class="score-round zero" id="round-3">+0</span>
+            </div>
+          </div>
+          <div class="mini-hand vertical" id="mini-3"></div>
+        </section>
+
+        <section class="seat seat-south" aria-label="La tua mano">
+          <div class="south-meta">
+            <div class="player-badge" id="badge-0">
+              <div class="player-name">Tu</div>
+              <div class="player-scores">
+                <span class="score-total" id="total-0">0</span>
+                <span class="score-round zero" id="round-0">+0</span>
+              </div>
+            </div>
+          </div>
+          <div class="hand-row" id="playerHand"></div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <canvas id="confettiCanvas"></canvas>
+
+  <div class="modal-backdrop" id="scoresModal" role="dialog" aria-modal="true" aria-labelledby="scoresTitle">
+    <div class="modal">
+      <h2 id="scoresTitle">Classifica</h2>
+      <p id="scoresSubtitle">Si perde arrivando a 100 punti.</p>
+      <table class="scores-table" id="scoresTable"></table>
+      <div class="modal-actions">
+        <button class="btn btn-primary" id="closeScoresBtn" type="button">Chiudi</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="victoryModal" role="dialog" aria-modal="true" aria-labelledby="victoryTitle">
+    <div class="modal">
+      <div class="modal-crown" id="victoryIcon">🏆</div>
+      <h2 id="victoryTitle">Vittoria!</h2>
+      <p id="victorySubtitle">Hai concluso con il punteggio più basso.</p>
+      <div class="modal-stats">
+        <div class="modal-stat">
+          <strong id="vHands">0</strong>
+          <span>Mani</span>
+        </div>
+        <div class="modal-stat">
+          <strong id="vScore">0</strong>
+          <span>Tuoi punti</span>
+        </div>
+        <div class="modal-stat">
+          <strong id="vWins">0</strong>
+          <span>Vittorie</span>
+        </div>
+      </div>
+      <table class="scores-table" id="finalTable"></table>
+      <div class="modal-actions">
+        <button class="btn btn-primary" id="playAgainBtn" type="button">Nuova partita</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="../shared.js"></script>
+  <script>
+    (() => {
+      const STORAGE_KEY = "solitari_hearts_v1";
+      const TARGET_SCORE = 100;
+      const NAMES = ["Tu", "Marco", "Anna", "Luca"];
+      const SUITS = ["clubs", "diamonds", "spades", "hearts"];
+      const SUIT_ORDER = { clubs: 0, diamonds: 1, spades: 2, hearts: 3 };
+      const PASS_DIRS = [
+        { offset: 1, label: "a sinistra (Marco)" },
+        { offset: 3, label: "a destra (Luca)" },
+        { offset: 2, label: "di fronte (Anna)" },
+        { offset: 0, label: "nessun passaggio" },
+      ];
+
+      const {
+        shuffle,
+        loadJson,
+        saveJson,
+        createSfx,
+        createCardElement,
+        showToast,
+        startConfetti,
+        stopConfetti,
+        resizeConfetti,
+      } = window.Solitari;
+
+      const els = {
+        statHand: document.getElementById("statHand"),
+        statWins: document.getElementById("statWins"),
+        statusPill: document.getElementById("statusPill"),
+        passBtn: document.getElementById("passBtn"),
+        nextHandBtn: document.getElementById("nextHandBtn"),
+        heartsBrokenTag: document.getElementById("heartsBrokenTag"),
+        playerHand: document.getElementById("playerHand"),
+        scoresBtn: document.getElementById("scoresBtn"),
+        newGameBtn: document.getElementById("newGameBtn"),
+        soundBtn: document.getElementById("soundBtn"),
+        scoresModal: document.getElementById("scoresModal"),
+        scoresTable: document.getElementById("scoresTable"),
+        scoresSubtitle: document.getElementById("scoresSubtitle"),
+        closeScoresBtn: document.getElementById("closeScoresBtn"),
+        victoryModal: document.getElementById("victoryModal"),
+        victoryIcon: document.getElementById("victoryIcon"),
+        victoryTitle: document.getElementById("victoryTitle"),
+        victorySubtitle: document.getElementById("victorySubtitle"),
+        vHands: document.getElementById("vHands"),
+        vScore: document.getElementById("vScore"),
+        vWins: document.getElementById("vWins"),
+        finalTable: document.getElementById("finalTable"),
+        playAgainBtn: document.getElementById("playAgainBtn"),
+        confettiCanvas: document.getElementById("confettiCanvas"),
+        toast: document.getElementById("toast"),
+        diffBtns: Array.from(document.querySelectorAll(".mode-btn[data-diff]")),
+      };
+
+      const saved = loadJson(STORAGE_KEY, {});
+      let prefs = {
+        difficulty: ["easy", "normal", "hard"].includes(saved.difficulty) ? saved.difficulty : "normal",
+        sound: saved.sound !== false,
+        wins: Number(saved.wins) || 0,
+        games: Number(saved.games) || 0,
+      };
+
+      const sfx = createSfx(() => prefs.sound);
+      let botTimer = null;
+
+      let state = createInitialState();
+
+      function createInitialState() {
+        return {
+          handNumber: 1,
+          scores: [0, 0, 0, 0],
+          roundPoints: [0, 0, 0, 0],
+          history: [],
+          hands: [[], [], [], []],
+          trick: [], // [{ seat, card }]
+          trickNumber: 0,
+          turn: 0,
+          heartsBroken: false,
+          phase: "pass", // pass | playing | trickEnd | handEnd | gameOver
+          selectedPass: [], // card ids
+          receivedIds: [],
+          playedIds: [],
+          voids: [{}, {}, {}, {}],
+          trickWinner: null,
+          busy: false,
+        };
+      }
+
+      function cardId(card) {
+        return `${card.suit}-${card.rank}`;
+      }
+
+      function power(rank) {
+        return rank === 1 ? 14 : rank;
+      }
+
+      function isQueenSpades(card) {
+        return card.suit === "spades" && card.rank === 12;
+      }
+
+      function cardPoints(card) {
+        if (card.suit === "hearts") return 1;
+        if (isQueenSpades(card)) return 13;
+        return 0;
+      }
+
+      function compareCards(a, b) {
+        if (SUIT_ORDER[a.suit] !== SUIT_ORDER[b.suit]) {
+          return SUIT_ORDER[a.suit] - SUIT_ORDER[b.suit];
+        }
+        return power(a.rank) - power(b.rank);
+      }
+
+      function makeDeck() {
+        const deck = [];
+        for (const suit of SUITS) {
+          for (let rank = 1; rank <= 13; rank++) {
+            deck.push({ suit, rank, faceUp: true, id: `${suit}-${rank}` });
+          }
+        }
+        return shuffle(deck);
+      }
+
+      function passConfig() {
+        return PASS_DIRS[(state.handNumber - 1) % 4];
+      }
+
+      function persist() {
+        saveJson(STORAGE_KEY, {
+          ...prefs,
+          game: state.phase === "gameOver" ? null : state,
+        });
+      }
+
+      function clearBotTimer() {
+        if (botTimer) {
+          clearTimeout(botTimer);
+          botTimer = null;
+        }
+      }
+
+      function updateCardSizing() {
+        const w = window.innerWidth;
+        const h = window.innerHeight;
+        let cardW = 84;
+        if (w < 520) cardW = 58;
+        else if (w < 720) cardW = 64;
+        else if (w < 960) cardW = 74;
+        if (h < 680) cardW = Math.min(cardW, 66);
+        const cardH = Math.round(cardW * 1.38);
+        document.documentElement.style.setProperty("--card-w", `${cardW}px`);
+        document.documentElement.style.setProperty("--card-h", `${cardH}px`);
+      }
+
+      function startNewGame() {
+        clearBotTimer();
+        stopConfetti(els.confettiCanvas);
+        els.victoryModal.classList.remove("open");
+        els.scoresModal.classList.remove("open");
+        state = createInitialState();
+        startHand();
+      }
+
+      function startHand() {
+        clearBotTimer();
+        const deck = makeDeck();
+        state.hands = [[], [], [], []];
+        for (let i = 0; i < 52; i++) {
+          state.hands[i % 4].push(deck[i]);
+        }
+        for (let s = 0; s < 4; s++) {
+          state.hands[s].sort(compareCards);
+        }
+        state.roundPoints = [0, 0, 0, 0];
+        state.trick = [];
+        state.trickNumber = 0;
+        state.heartsBroken = false;
+        state.selectedPass = [];
+        state.receivedIds = [];
+        state.playedIds = [];
+        state.voids = [{}, {}, {}, {}];
+        state.trickWinner = null;
+        state.busy = false;
+
+        const dir = passConfig();
+        if (dir.offset === 0) {
+          state.phase = "playing";
+          beginFirstTrick();
+        } else {
+          state.phase = "pass";
+          state.turn = 0;
+        }
+        sfx.deal();
+        persist();
+        render();
+      }
+
+      function findTwoOfClubs() {
+        for (let s = 0; s < 4; s++) {
+          if (state.hands[s].some((c) => c.suit === "clubs" && c.rank === 2)) {
+            return s;
+          }
+        }
+        return 0;
+      }
+
+      function beginFirstTrick() {
+        state.phase = "playing";
+        state.trick = [];
+        state.trickNumber = 1;
+        state.turn = findTwoOfClubs();
+        scheduleBotIfNeeded();
+      }
+
+      function getLegalCards(seat) {
+        const hand = state.hands[seat];
+        if (!hand.length) return [];
+
+        // First trick lead must be 2 of clubs
+        if (state.trickNumber === 1 && state.trick.length === 0) {
+          const c2 = hand.find((c) => c.suit === "clubs" && c.rank === 2);
+          return c2 ? [c2] : hand.slice();
+        }
+
+        // Leading a trick
+        if (state.trick.length === 0) {
+          if (!state.heartsBroken) {
+            const nonHearts = hand.filter((c) => c.suit !== "hearts");
+            if (nonHearts.length) return nonHearts;
+          }
+          return hand.slice();
+        }
+
+        // Following suit
+        const leadSuit = state.trick[0].card.suit;
+        const matching = hand.filter((c) => c.suit === leadSuit);
+        if (matching.length) return matching;
+
+        // Void in led suit on trick 1: cannot play points unless only points
+        if (state.trickNumber === 1) {
+          const safe = hand.filter((c) => cardPoints(c) === 0);
+          if (safe.length) return safe;
+        }
+
+        return hand.slice();
+      }
+
+      function executePass() {
+        const dir = passConfig();
+        if (dir.offset === 0 || state.selectedPass.length !== 3) return;
+
+        const outgoing = [[], [], [], []];
+        outgoing[0] = state.hands[0].filter((c) => state.selectedPass.includes(c.id));
+
+        for (let s = 1; s < 4; s++) {
+          outgoing[s] = chooseBotPass(s);
+        }
+
+        // Remove outgoing
+        for (let s = 0; s < 4; s++) {
+          const ids = new Set(outgoing[s].map((c) => c.id));
+          state.hands[s] = state.hands[s].filter((c) => !ids.has(c.id));
+        }
+
+        // Deliver to destination
+        state.receivedIds = [];
+        for (let s = 0; s < 4; s++) {
+          const dest = (s + dir.offset) % 4;
+          state.hands[dest].push(...outgoing[s]);
+          state.hands[dest].sort(compareCards);
+          if (dest === 0) {
+            state.receivedIds = outgoing[s].map((c) => c.id);
+          }
+        }
+
+        state.selectedPass = [];
+        sfx.deal();
+        showToast(els.toast, `Passate 3 carte ${dir.label}.`, 1800);
+        beginFirstTrick();
+        persist();
+        render();
+
+        setTimeout(() => {
+          if (state.receivedIds.length) {
+            state.receivedIds = [];
+            renderPlayerHand();
+          }
+        }, 1800);
+      }
+
+      function chooseBotPass(seat) {
+        const hand = state.hands[seat].slice();
+        const diff = prefs.difficulty;
+
+        if (diff === "easy") {
+          // Mostly high cards with randomness
+          return hand
+            .map((c) => ({ c, score: power(c.rank) * 0.6 + (isQueenSpades(c) ? 8 : 0) + Math.random() * 14 }))
+            .sort((a, b) => b.score - a.score)
+            .slice(0, 3)
+            .map((x) => x.c);
+        }
+
+        const suitCounts = { clubs: 0, diamonds: 0, spades: 0, hearts: 0 };
+        hand.forEach((c) => suitCounts[c.suit]++);
+
+        const scored = hand.map((c) => {
+          let score = power(c.rank);
+          if (isQueenSpades(c)) score += diff === "hard" ? 28 : 22;
+          if (c.suit === "spades" && c.rank >= 13 && suitCounts.spades <= 3) score += 16;
+          if (c.suit === "spades" && c.rank === 1 && suitCounts.spades <= 3) score += 18;
+          if (c.suit === "hearts" && c.rank >= 10) score += diff === "hard" ? 10 : 8;
+          if (c.suit === "hearts" && c.rank === 1) score += 12;
+          if (c.suit === "clubs" && c.rank === 2) score -= 25;
+          if (c.suit !== "hearts" && c.suit !== "spades" && suitCounts[c.suit] <= 2) {
+            score += diff === "hard" ? 10 : 6;
+          }
+          if (diff === "normal") score += Math.random() * 2;
+          return { c, score };
+        });
+
+        scored.sort((a, b) => b.score - a.score);
+        return scored.slice(0, 3).map((x) => x.c);
+      }
+
+      function currentTrickPoints() {
+        return state.trick.reduce((acc, t) => acc + cardPoints(t.card), 0);
+      }
+
+      function currentTrickWinner() {
+        if (!state.trick.length) return null;
+        const leadSuit = state.trick[0].card.suit;
+        let best = state.trick[0];
+        for (const play of state.trick) {
+          if (play.card.suit === leadSuit && power(play.card.rank) > power(best.card.rank)) {
+            best = play;
+          }
+        }
+        return best;
+      }
+
+      function detectMoonThreat() {
+        const scorers = [];
+        for (let s = 0; s < 4; s++) {
+          if (state.roundPoints[s] > 0) scorers.push(s);
+        }
+        if (scorers.length === 1 && state.roundPoints[scorers[0]] >= 12) {
+          return scorers[0];
+        }
+        return null;
+      }
+
+      function chooseBotCard(seat) {
+        const legal = getLegalCards(seat);
+        if (legal.length === 1) return legal[0];
+
+        const diff = prefs.difficulty;
+        const playedSet = new Set(state.playedIds);
+        const qsOut = !playedSet.has("spades-12");
+
+        // EASY
+        if (diff === "easy") {
+          if (Math.random() < 0.38) {
+            return legal[Math.floor(Math.random() * legal.length)];
+          }
+          // Slightly prefer avoiding Qs and taking lower card
+          if (state.trick.length === 0) {
+            return legal.slice().sort((a, b) => power(a.rank) - power(b.rank))[0];
+          }
+          const leadSuit = state.trick[0].card.suit;
+          const following = legal[0].suit === leadSuit;
+          if (!following) {
+            const qs = legal.find(isQueenSpades);
+            if (qs && Math.random() < 0.6) return qs;
+            return legal.slice().sort((a, b) => power(b.rank) - power(a.rank))[0];
+          }
+          return legal.slice().sort((a, b) => power(a.rank) - power(b.rank))[0];
+        }
+
+        const isHard = diff === "hard";
+        const moonThreat = isHard ? detectMoonThreat() : null;
+        const onlySelfHasPoints =
+          state.roundPoints[seat] >= 12 &&
+          state.roundPoints.every((p, i) => i === seat || p === 0);
+
+        // LEADING
+        if (state.trick.length === 0) {
+          if (isHard && onlySelfHasPoints && state.roundPoints[seat] >= 18) {
+            // Try to shoot the moon
+            return legal.slice().sort((a, b) => power(b.rank) - power(a.rank))[0];
+          }
+
+          return legal
+            .map((c) => {
+              let score = power(c.rank);
+              if (isQueenSpades(c)) score += 30;
+              if (c.suit === "spades" && (c.rank === 1 || c.rank >= 13) && qsOut) score += 22;
+              if (c.suit === "hearts") score += 8;
+              if (isHard) {
+                // Lead safe suit where we hold low cards
+                if (c.suit === "spades" && c.rank < 12 && qsOut) score -= 5;
+              }
+              return { c, score };
+            })
+            .sort((a, b) => a.score - b.score)[0].c;
+        }
+
+        const leadSuit = state.trick[0].card.suit;
+        const bestPlay = currentTrickWinner();
+        const highestSoFar = power(bestPlay.card.rank);
+        const ptsOnTable = currentTrickPoints();
+        const isLast = state.trick.length === 3;
+        const following = legal[0].suit === leadSuit;
+
+        // VOID IN LEAD SUIT -> dump danger
+        if (!following) {
+          const qs = legal.find(isQueenSpades);
+          if (qs) {
+            if (isHard && moonThreat === bestPlay.seat) {
+              // Don't feed Qs to someone shooting the moon unless no choice
+              const nonQs = legal.filter((c) => !isQueenSpades(c));
+              if (nonQs.length) {
+                return nonQs.sort((a, b) => power(b.rank) - power(a.rank))[0];
+              }
+            }
+            return qs;
+          }
+
+          if (isHard && moonThreat !== null && moonThreat !== seat && moonThreat === bestPlay.seat) {
+            // Dump safe non-heart high card instead of hearts to moon shooter
+            const nonHearts = legal.filter((c) => c.suit !== "hearts");
+            if (nonHearts.length) {
+              return nonHearts.sort((a, b) => power(b.rank) - power(a.rank))[0];
+            }
+          }
+
+          return legal
+            .map((c) => {
+              let danger = power(c.rank);
+              if (c.suit === "hearts") danger += 12;
+              if (c.suit === "spades" && (c.rank === 1 || c.rank >= 13) && qsOut) danger += 18;
+              if (isHard) {
+                const countSuit = state.hands[seat].filter((x) => x.suit === c.suit).length;
+                if (countSuit === 1 && c.suit !== "hearts") danger += 5;
+              }
+              return { c, danger };
+            })
+            .sort((a, b) => b.danger - a.danger)[0].c;
+        }
+
+        // FOLLOWING SUIT
+        const under = legal.filter((c) => power(c.rank) < highestSoFar);
+        const over = legal.filter((c) => power(c.rank) > highestSoFar);
+
+        // Hard: stop moon threat by taking a heart trick!
+        if (isHard && moonThreat !== null && moonThreat !== seat && ptsOnTable > 0 && over.length) {
+          if (isLast || bestPlay.seat === moonThreat) {
+            const safeOver = over.filter((c) => !isQueenSpades(c));
+            if (safeOver.length) {
+              return safeOver.sort((a, b) => power(a.rank) - power(b.rank))[0];
+            }
+          }
+        }
+
+        // Last to play and zero points on table -> safe to play highest (shed high card)
+        if (isLast && ptsOnTable === 0) {
+          const safe = legal.filter((c) => !isQueenSpades(c));
+          const pool = safe.length ? safe : legal;
+          return pool.sort((a, b) => power(b.rank) - power(a.rank))[0];
+        }
+
+        // Try to duck with highest card below current winning card
+        if (under.length) {
+          return under.sort((a, b) => power(b.rank) - power(a.rank))[0];
+        }
+
+        // Forced to win: avoid Qs if possible
+        const avoidQs = over.filter((c) => !isQueenSpades(c));
+        const pool = avoidQs.length ? avoidQs : over;
+        if (isLast && ptsOnTable > 0) {
+          return pool.sort((a, b) => power(b.rank) - power(a.rank))[0];
+        }
+        return pool.sort((a, b) => power(a.rank) - power(b.rank))[0];
+      }
+
+      function playCard(seat, card) {
+        const idx = state.hands[seat].findIndex((c) => c.id === card.id);
+        if (idx === -1) return;
+
+        // Track voids
+        if (state.trick.length > 0) {
+          const leadSuit = state.trick[0].card.suit;
+          if (card.suit !== leadSuit) {
+            state.voids[seat][leadSuit] = true;
+          }
+        }
+
+        state.hands[seat].splice(idx, 1);
+        state.trick.push({ seat, card });
+        state.playedIds.push(card.id);
+
+        if (card.suit === "hearts" && !state.heartsBroken) {
+          state.heartsBroken = true;
+          showToast(els.toast, "♥ Cuori sbloccati!", 1500);
+        }
+
+        sfx.move();
+
+        if (state.trick.length < 4) {
+          state.turn = (seat + 1) % 4;
+          render();
+          persist();
+          scheduleBotIfNeeded();
+        } else {
+          resolveTrick();
+        }
+      }
+
+      function resolveTrick() {
+        const winner = currentTrickWinner();
+        const pts = currentTrickPoints();
+        state.trickWinner = winner.seat;
+        state.roundPoints[winner.seat] += pts;
+        state.phase = "trickEnd";
+        render();
+
+        if (pts >= 13) {
+          sfx.error();
+          showToast(els.toast, `${NAMES[winner.seat]} prende la Donna di Picche (+13)!`, 2000);
+        } else if (pts > 0 && winner.seat === 0) {
+          sfx.error();
+        }
+
+        botTimer = setTimeout(() => {
+          state.trick = [];
+          state.trickWinner = null;
+
+          if (state.hands[0].length === 0) {
+            finishHand();
+          } else {
+            state.trickNumber += 1;
+            state.turn = winner.seat;
+            state.phase = "playing";
+            persist();
+            render();
+            scheduleBotIfNeeded();
+          }
+        }, 950);
+      }
+
+      function finishHand() {
+        // Check Shoot the Moon
+        const moonSeat = state.roundPoints.findIndex((p) => p === 26);
+        let applied = state.roundPoints.slice();
+
+        if (moonSeat !== -1) {
+          applied = [26, 26, 26, 26];
+          applied[moonSeat] = 0;
+          sfx.complete();
+          showToast(els.toast, `${NAMES[moonSeat]} fa cappotto! Gli altri +26.`, 2800);
+        }
+
+        for (let s = 0; s < 4; s++) {
+          state.scores[s] += applied[s];
+        }
+        state.history.push(applied);
+
+        const maxScore = Math.max(...state.scores);
+        if (maxScore >= TARGET_SCORE) {
+          finishGame();
+        } else {
+          state.phase = "handEnd";
+          persist();
+          render();
+        }
+      }
+
+      function finishGame() {
+        state.phase = "gameOver";
+        const minScore = Math.min(...state.scores);
+        const playerWon = state.scores[0] === minScore;
+        prefs.games += 1;
+        if (playerWon) prefs.wins += 1;
+        persist();
+        render();
+
+        els.vHands.textContent = String(state.handNumber);
+        els.vScore.textContent = String(state.scores[0]);
+        els.vWins.textContent = String(prefs.wins);
+        els.victoryIcon.textContent = playerWon ? "🏆" : "💔";
+        els.victoryTitle.textContent = playerWon ? "Hai vinto!" : "Partita finita";
+
+        const ranking = [0, 1, 2, 3].sort((a, b) => state.scores[a] - state.scores[b]);
+        const winnerName = NAMES[ranking[0]];
+        els.victorySubtitle.textContent = playerWon
+          ? `Punteggio più basso: ${state.scores[0]} punti.`
+          : `Vince ${winnerName} con ${state.scores[ranking[0]]} punti.`;
+
+        renderRankingTable(els.finalTable);
+        els.victoryModal.classList.add("open");
+
+        if (playerWon) {
+          sfx.win();
+          startConfetti(els.confettiCanvas);
+        } else {
+          sfx.error();
+        }
+      }
+
+      function renderRankingTable(tableEl) {
+        const minScore = Math.min(...state.scores);
+        const rows = [0, 1, 2, 3]
+          .sort((a, b) => state.scores[a] - state.scores[b])
+          .map((seat, i) => {
+            const cls = [
+              seat === 0 ? "is-you" : "",
+              state.scores[seat] === minScore ? "is-leader" : "",
+            ]
+              .filter(Boolean)
+              .join(" ");
+            return `<tr class="${cls}">
+              <td>${i + 1}° ${NAMES[seat]}</td>
+              <td>${state.roundPoints[seat]}</td>
+              <td>${state.scores[seat]}</td>
+            </tr>`;
+          })
+          .join("");
+
+        tableEl.innerHTML = `
+          <thead>
+            <tr><th>Giocatore</th><th>Mano</th><th>Totale</th></tr>
+          </thead>
+          <tbody>${rows}</tbody>
+        `;
+      }
+
+      function scheduleBotIfNeeded() {
+        clearBotTimer();
+        if (state.phase !== "playing" || state.turn === 0) return;
+        const delay = state.trick.length === 0 ? 520 : 480;
+        botTimer = setTimeout(() => {
+          if (state.phase !== "playing" || state.turn === 0) return;
+          const card = chooseBotCard(state.turn);
+          if (card) playCard(state.turn, card);
+        }, delay);
+      }
+
+      function onPlayerCardClick(card) {
+        if (state.phase === "pass") {
+          const idx = state.selectedPass.indexOf(card.id);
+          if (idx !== -1) {
+            state.selectedPass.splice(idx, 1);
+          } else if (state.selectedPass.length < 3) {
+            state.selectedPass.push(card.id);
+          } else {
+            showToast(els.toast, "Massimo 3 carte da passare.", 1300);
+            return;
+          }
+          sfx.move();
+          renderPlayerHand();
+          renderStatus();
+          return;
+        }
+
+        if (state.phase === "playing" && state.turn === 0) {
+          const legal = getLegalCards(0);
+          if (!legal.some((c) => c.id === card.id)) {
+            sfx.error();
+            if (state.trickNumber === 1 && state.trick.length === 0) {
+              showToast(els.toast, "Devi iniziare con il 2♣.", 1400);
+            } else if (state.trick.length === 0 && !state.heartsBroken && card.suit === "hearts") {
+              showToast(els.toast, "Cuori non ancora sbloccati.", 1400);
+            } else if (state.trickNumber === 1 && cardPoints(card) > 0) {
+              showToast(els.toast, "Niente punti alla prima presa.", 1400);
+            } else {
+              showToast(els.toast, "Devi rispondere al seme.", 1400);
+            }
+            return;
+          }
+          playCard(0, card);
+        }
+      }
+
+      function renderPlayerHand() {
+        const hand = state.hands[0];
+        const container = els.playerHand;
+        container.innerHTML = "";
+        if (!hand.length) return;
+
+        const legalIds = new Set(
+          state.phase === "playing" && state.turn === 0
+            ? getLegalCards(0).map((c) => c.id)
+            : []
+        );
+
+        const cardW = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--card-w")) || 76;
+        const availW = Math.max(260, container.clientWidth - 16);
+        const step = hand.length > 1 ? Math.min(cardW * 0.66, (availW - cardW) / (hand.length - 1)) : 0;
+        const overlap = Math.min(0, step - cardW);
+
+        hand.forEach((card, i) => {
+          const el = createCardElement(card, { playable: false });
+          el.style.zIndex = String(i + 1);
+          if (i > 0) el.style.marginLeft = `${overlap}px`;
+
+          const isSelected = state.phase === "pass" && state.selectedPass.includes(card.id);
+          const isReceived = state.receivedIds.includes(card.id);
+          const canPlay = state.phase === "playing" && state.turn === 0 && legalIds.has(card.id);
+
+          if (isSelected) el.classList.add("selected");
+          if (isReceived) el.classList.add("received");
+
+          if (state.phase === "pass") {
+            el.classList.add("playable");
+          } else if (state.phase === "playing" && state.turn === 0) {
+            el.classList.add(canPlay ? "playable" : "unplayable");
+          }
+
+          el.addEventListener("click", () => onPlayerCardClick(card));
+          container.appendChild(el);
+        });
+      }
+
+      function renderMiniHands() {
+        for (let s = 1; s < 4; s++) {
+          const el = document.getElementById(`mini-${s}`);
+          if (!el) continue;
+          const count = state.hands[s].length;
+          const shown = Math.min(count, s === 2 ? 13 : 8);
+          el.innerHTML = "";
+          for (let i = 0; i < shown; i++) {
+            const c = document.createElement("div");
+            c.className = "mini-card";
+            el.appendChild(c);
+          }
+        }
+      }
+
+      function renderTrick() {
+        for (let s = 0; s < 4; s++) {
+          const slot = document.getElementById(`trick-${s}`);
+          slot.innerHTML = "";
+          slot.classList.toggle("trick-win", state.phase === "trickEnd" && state.trickWinner === s);
+        }
+        for (const play of state.trick) {
+          const slot = document.getElementById(`trick-${play.seat}`);
+          if (!slot) continue;
+          const cardEl = createCardElement(play.card);
+          slot.appendChild(cardEl);
+        }
+      }
+
+      function renderBadges() {
+        for (let s = 0; s < 4; s++) {
+          const badge = document.getElementById(`badge-${s}`);
+          const total = document.getElementById(`total-${s}`);
+          const round = document.getElementById(`round-${s}`);
+          total.textContent = String(state.scores[s]);
+          round.textContent = `+${state.roundPoints[s]}`;
+          round.classList.toggle("zero", state.roundPoints[s] === 0);
+          badge.classList.toggle("active", state.phase === "playing" && state.turn === s);
+          badge.classList.toggle("winner-flash", state.phase === "trickEnd" && state.trickWinner === s);
+        }
+      }
+
+      function renderStatus() {
+        els.statHand.textContent = String(state.handNumber);
+        els.statWins.textContent = String(prefs.wins);
+        els.heartsBrokenTag.classList.toggle("show", state.heartsBroken);
+
+        els.passBtn.hidden = true;
+        els.nextHandBtn.hidden = true;
+
+        if (state.phase === "pass") {
+          const dir = passConfig();
+          const left = 3 - state.selectedPass.length;
+          els.statusPill.textContent =
+            left > 0
+              ? `Scegli ${left} cart${left === 1 ? "a" : "e"} (${dir.label})`
+              : `Pronto: passa ${dir.label}`;
+          els.passBtn.hidden = false;
+          els.passBtn.disabled = state.selectedPass.length !== 3;
+        } else if (state.phase === "playing") {
+          els.statusPill.textContent =
+            state.turn === 0 ? "Tocca a te" : `Turno di ${NAMES[state.turn]}`;
+        } else if (state.phase === "trickEnd") {
+          els.statusPill.textContent = `Presa di ${NAMES[state.trickWinner]}`;
+        } else if (state.phase === "handEnd") {
+          els.statusPill.textContent = `Fine mano ${state.handNumber}`;
+          els.nextHandBtn.hidden = false;
+        } else if (state.phase === "gameOver") {
+          els.statusPill.textContent = "Partita finita";
+        }
+      }
+
+      function render() {
+        els.diffBtns.forEach((b) => {
+          b.classList.toggle("active", b.dataset.diff === prefs.difficulty);
+        });
+        els.soundBtn.textContent = prefs.sound ? "🔊" : "🔇";
+        renderBadges();
+        renderMiniHands();
+        renderTrick();
+        renderPlayerHand();
+        renderStatus();
+      }
+
+      // Events
+      els.diffBtns.forEach((btn) => {
+        btn.addEventListener("click", () => {
+          prefs.difficulty = btn.dataset.diff;
+          persist();
+          render();
+          const labels = { easy: "Facile", normal: "Normale", hard: "Difficile" };
+          showToast(els.toast, `Difficoltà: ${labels[prefs.difficulty]}`, 1400);
+        });
+      });
+
+      els.passBtn.addEventListener("click", executePass);
+
+      els.nextHandBtn.addEventListener("click", () => {
+        state.handNumber += 1;
+        startHand();
+      });
+
+      els.newGameBtn.addEventListener("click", startNewGame);
+      els.playAgainBtn.addEventListener("click", startNewGame);
+
+      els.soundBtn.addEventListener("click", () => {
+        prefs.sound = !prefs.sound;
+        persist();
+        render();
+      });
+
+      els.scoresBtn.addEventListener("click", () => {
+        renderRankingTable(els.scoresTable);
+        els.scoresSubtitle.textContent = `Mano ${state.handNumber} · Si chiude a ${TARGET_SCORE} punti.`;
+        els.scoresModal.classList.add("open");
+      });
+
+      els.closeScoresBtn.addEventListener("click", () => {
+        els.scoresModal.classList.remove("open");
+      });
+
+      els.scoresModal.addEventListener("click", (e) => {
+        if (e.target === els.scoresModal) els.scoresModal.classList.remove("open");
+      });
+
+      window.addEventListener("resize", () => {
+        updateCardSizing();
+        renderPlayerHand();
+        resizeConfetti(els.confettiCanvas);
+      });
+
+      // Boot
+      updateCardSizing();
+      if (saved.game && Array.isArray(saved.game.hands) && saved.game.hands.length === 4) {
+        state = {
+          ...createInitialState(),
+          ...saved.game,
+          trickWinner: null,
+          busy: false,
+        };
+        if (state.phase === "trickEnd") {
+          // Recover cleanly if closed during trick animation
+          state.trick = [];
+          if (state.hands[0].length === 0) finishHand();
+          else {
+            state.phase = "playing";
+            state.trickNumber += 1;
+          }
+        }
+        render();
+        scheduleBotIfNeeded();
+      } else {
+        startHand();
+      }
+    })();
+  </script>
+</body>
+</html>

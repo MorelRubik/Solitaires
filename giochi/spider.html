@@ -1,0 +1,924 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#10131a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Giochi" />
+  <link rel="manifest" href="../manifest.json" />
+  <link rel="apple-touch-icon" href="../icons/apple-touch-icon.png" />
+  <title>Spider · Solitari</title>
+  <link rel="stylesheet" href="../shared.css" />
+  <style>
+    .top-row {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: var(--gap);
+      flex-shrink: 0;
+    }
+
+    .foundations {
+      display: flex;
+      gap: var(--gap);
+    }
+
+    .stock-area {
+      position: relative;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      height: var(--card-h);
+      cursor: pointer;
+    }
+
+    .stock-pile {
+      position: relative;
+      width: calc(var(--card-w) + 52px);
+      height: var(--card-h);
+    }
+
+    .stock-layer {
+      position: absolute;
+      top: 0;
+      width: var(--card-w);
+      height: var(--card-h);
+      border-radius: var(--card-radius);
+      transition: transform 0.16s ease, filter 0.16s ease;
+    }
+
+    .stock-pile:hover .stock-layer:last-of-type {
+      transform: translateY(-4px);
+      filter: brightness(1.08);
+    }
+
+    .stock-pile.disabled {
+      cursor: default;
+      opacity: 0.45;
+    }
+
+    .stock-badge {
+      position: absolute;
+      right: -6px;
+      bottom: -6px;
+      min-width: 26px;
+      height: 26px;
+      padding: 0 7px;
+      border-radius: 999px;
+      background: #13251d;
+      border: 1.5px solid var(--gold);
+      color: var(--gold);
+      font-size: 12px;
+      font-weight: 800;
+      display: grid;
+      place-items: center;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.45);
+      pointer-events: none;
+    }
+
+    .tableau {
+      flex: 1;
+      display: grid;
+      grid-template-columns: repeat(10, var(--card-w));
+      justify-content: space-between;
+      gap: var(--gap);
+      position: relative;
+      min-height: 0;
+    }
+
+    .column {
+      position: relative;
+      height: 100%;
+    }
+
+    .column-slot {
+      position: absolute;
+      top: 0;
+      left: 0;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header class="hud">
+      <div class="hud-left">
+        <a class="btn" href="../index.html" title="Torna al menu">← Menu</a>
+        <div class="brand">
+          <span class="brand-icon">♠</span>
+          <span class="brand-text">SPIDER</span>
+        </div>
+        <div class="mode-switch" role="group" aria-label="Difficoltà">
+          <button class="mode-btn" data-suits="1">1 seme</button>
+          <button class="mode-btn" data-suits="2">2 semi</button>
+          <button class="mode-btn" data-suits="4">4 semi</button>
+        </div>
+      </div>
+
+      <div class="hud-center">
+        <div class="stat">
+          <span class="stat-label">Punti</span>
+          <span class="stat-value" id="scoreVal">500</span>
+        </div>
+        <div class="stat">
+          <span class="stat-label">Mosse</span>
+          <span class="stat-value" id="movesVal">0</span>
+        </div>
+        <div class="stat">
+          <span class="stat-label">Tempo</span>
+          <span class="stat-value" id="timeVal">00:00</span>
+        </div>
+        <div class="stat">
+          <span class="stat-label">Record</span>
+          <span class="stat-value" id="bestVal">—</span>
+        </div>
+      </div>
+
+      <div class="hud-right">
+        <button class="btn" id="undoBtn" title="Annulla ultima mossa (Z)">↶ Annulla</button>
+        <button class="btn" id="hintBtn" title="Suggerisci una mossa (H)">💡 Aiuto</button>
+        <button class="btn btn-primary" id="newBtn" title="Nuova partita (N)">↻ Nuova</button>
+        <button class="btn btn-icon" id="soundBtn" title="Audio on/off">🔊</button>
+      </div>
+    </header>
+
+    <main class="table-wrap">
+      <div class="board" id="board">
+        <div class="top-row">
+          <div class="foundations" id="foundations"></div>
+          <div class="stock-area" id="stockArea" title="Pesca 10 carte (1 per colonna)">
+            <div class="stock-pile" id="stockPile"></div>
+          </div>
+        </div>
+        <div class="tableau" id="tableau"></div>
+      </div>
+    </main>
+  </div>
+
+  <div class="drag-layer" id="dragLayer"></div>
+  <div class="toast" id="toast"></div>
+  <canvas id="confettiCanvas"></canvas>
+
+  <div class="modal-backdrop" id="victoryModal">
+    <div class="modal">
+      <div class="modal-crown">👑</div>
+      <h2>Vittoria!</h2>
+      <p id="victorySub">Tutte le 8 sequenze completate.</p>
+      <div class="modal-stats">
+        <div class="modal-stat">
+          <strong id="vScore">0</strong>
+          <span>Punti</span>
+        </div>
+        <div class="modal-stat">
+          <strong id="vMoves">0</strong>
+          <span>Mosse</span>
+        </div>
+        <div class="modal-stat">
+          <strong id="vTime">00:00</strong>
+          <span>Tempo</span>
+        </div>
+      </div>
+      <div class="modal-actions">
+        <a class="btn" href="../index.html">← Menu</a>
+        <button class="btn btn-primary" id="playAgainBtn">↻ Gioca ancora</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="../shared.js"></script>
+  <script>
+    (() => {
+      const {
+        shuffle,
+        formatTime,
+        loadJson,
+        saveJson,
+        createSfx,
+        createCardElement,
+        showToast,
+        updateLayoutSizes,
+        startConfetti,
+        stopConfetti,
+        resizeConfetti,
+      } = window.Solitari;
+
+      const STORE_KEY = "spider_solitario_prefs_v1";
+
+      const state = {
+        suitCount: 1,
+        columns: Array.from({ length: 10 }, () => []),
+        stock: [],
+        foundations: [],
+        score: 500,
+        moves: 0,
+        elapsed: 0,
+        started: false,
+        won: false,
+        history: [],
+        sound: true,
+        bestScores: { 1: null, 2: null, 4: null },
+      };
+
+      const sfx = createSfx(() => state.sound);
+
+      let timerId = null;
+      let hintTimer = null;
+      let dragState = null;
+
+      const els = {
+        foundations: document.getElementById("foundations"),
+        stockPile: document.getElementById("stockPile"),
+        tableau: document.getElementById("tableau"),
+        dragLayer: document.getElementById("dragLayer"),
+        scoreVal: document.getElementById("scoreVal"),
+        movesVal: document.getElementById("movesVal"),
+        timeVal: document.getElementById("timeVal"),
+        bestVal: document.getElementById("bestVal"),
+        undoBtn: document.getElementById("undoBtn"),
+        hintBtn: document.getElementById("hintBtn"),
+        newBtn: document.getElementById("newBtn"),
+        soundBtn: document.getElementById("soundBtn"),
+        toast: document.getElementById("toast"),
+        victoryModal: document.getElementById("victoryModal"),
+        victorySub: document.getElementById("victorySub"),
+        vScore: document.getElementById("vScore"),
+        vMoves: document.getElementById("vMoves"),
+        vTime: document.getElementById("vTime"),
+        playAgainBtn: document.getElementById("playAgainBtn"),
+        confettiCanvas: document.getElementById("confettiCanvas"),
+      };
+
+      function loadPrefs() {
+        const data = loadJson(STORE_KEY, null);
+        if (!data) return;
+        if ([1, 2, 4].includes(data.suitCount)) state.suitCount = data.suitCount;
+        if (typeof data.sound === "boolean") state.sound = data.sound;
+        if (data.bestScores && typeof data.bestScores === "object") {
+          for (const k of [1, 2, 4]) {
+            if (typeof data.bestScores[k] === "number") {
+              state.bestScores[k] = data.bestScores[k];
+            }
+          }
+        }
+      }
+
+      function savePrefs() {
+        saveJson(STORE_KEY, {
+          suitCount: state.suitCount,
+          sound: state.sound,
+          bestScores: state.bestScores,
+        });
+      }
+
+      function toast(msg) {
+        showToast(els.toast, msg);
+      }
+
+      function buildDeck(suitCount) {
+        let suits;
+        if (suitCount === 1) {
+          suits = Array(8).fill("spades");
+        } else if (suitCount === 2) {
+          suits = [...Array(4).fill("spades"), ...Array(4).fill("hearts")];
+        } else {
+          suits = [
+            "spades", "spades",
+            "hearts", "hearts",
+            "diamonds", "diamonds",
+            "clubs", "clubs",
+          ];
+        }
+        const deck = [];
+        let id = 1;
+        for (const suit of suits) {
+          for (let rank = 1; rank <= 13; rank++) {
+            deck.push({ id: id++, suit, rank, faceUp: false });
+          }
+        }
+        return shuffle(deck);
+      }
+
+      function cloneSnapshot() {
+        return {
+          columns: state.columns.map(col => col.map(c => ({ ...c }))),
+          stock: state.stock.map(c => ({ ...c })),
+          foundations: [...state.foundations],
+          score: state.score,
+          moves: state.moves,
+        };
+      }
+
+      function pushHistory() {
+        state.history.push(cloneSnapshot());
+        if (state.history.length > 200) state.history.shift();
+      }
+
+      function startTimer() {
+        if (state.started || state.won) return;
+        state.started = true;
+        clearInterval(timerId);
+        timerId = setInterval(() => {
+          state.elapsed++;
+          els.timeVal.textContent = formatTime(state.elapsed);
+        }, 1000);
+      }
+
+      function stopTimer() {
+        clearInterval(timerId);
+        timerId = null;
+      }
+
+      function newGame(suitCount = state.suitCount) {
+        stopTimer();
+        stopConfetti(els.confettiCanvas);
+        clearHints();
+        els.victoryModal.classList.remove("open");
+
+        state.suitCount = suitCount;
+        state.columns = Array.from({ length: 10 }, () => []);
+        state.stock = [];
+        state.foundations = [];
+        state.score = 500;
+        state.moves = 0;
+        state.elapsed = 0;
+        state.started = false;
+        state.won = false;
+        state.history = [];
+
+        const deck = buildDeck(suitCount);
+        let idx = 0;
+        for (let c = 0; c < 10; c++) {
+          const count = c < 4 ? 6 : 5;
+          for (let r = 0; r < count; r++) {
+            const card = deck[idx++];
+            card.faceUp = r === count - 1;
+            state.columns[c].push(card);
+          }
+        }
+        state.stock = deck.slice(idx);
+
+        savePrefs();
+        updateModeButtons();
+        render();
+        sfx.deal();
+      }
+
+      function updateModeButtons() {
+        document.querySelectorAll(".mode-btn").forEach(btn => {
+          btn.classList.toggle("active", Number(btn.dataset.suits) === state.suitCount);
+        });
+      }
+
+      function isMovableRun(colIdx, startIdx) {
+        const col = state.columns[colIdx];
+        if (!col || startIdx < 0 || startIdx >= col.length) return false;
+        if (!col[startIdx].faceUp) return false;
+        for (let i = startIdx; i < col.length - 1; i++) {
+          const a = col[i];
+          const b = col[i + 1];
+          if (!a.faceUp || !b.faceUp) return false;
+          if (a.suit !== b.suit || a.rank !== b.rank + 1) return false;
+        }
+        return true;
+      }
+
+      function canDropOn(movingCard, targetColIdx) {
+        const target = state.columns[targetColIdx];
+        if (!target) return false;
+        if (target.length === 0) return true;
+        const top = target[target.length - 1];
+        return top.faceUp && top.rank === movingCard.rank + 1;
+      }
+
+      function checkCompletedRuns() {
+        let removed = 0;
+        for (let c = 0; c < 10; c++) {
+          const col = state.columns[c];
+          if (col.length < 13) continue;
+          const start = col.length - 13;
+          const suit = col[start].suit;
+          let ok = true;
+          for (let i = 0; i < 13; i++) {
+            const card = col[start + i];
+            if (!card.faceUp || card.suit !== suit || card.rank !== 13 - i) {
+              ok = false;
+              break;
+            }
+          }
+          if (ok) {
+            col.splice(start, 13);
+            state.foundations.push(suit);
+            state.score += 100;
+            removed++;
+            if (col.length > 0 && !col[col.length - 1].faceUp) {
+              col[col.length - 1].faceUp = true;
+            }
+          }
+        }
+        if (removed > 0) {
+          if (state.foundations.length === 8) {
+            handleVictory();
+          } else {
+            sfx.complete();
+            toast("Sequenza K→A completata! +100");
+          }
+        }
+      }
+
+      function handleVictory() {
+        state.won = true;
+        stopTimer();
+        const prevBest = state.bestScores[state.suitCount];
+        let isNewBest = false;
+        if (prevBest === null || state.score > prevBest) {
+          state.bestScores[state.suitCount] = state.score;
+          isNewBest = true;
+          savePrefs();
+        }
+        els.vScore.textContent = state.score;
+        els.vMoves.textContent = state.moves;
+        els.vTime.textContent = formatTime(state.elapsed);
+        els.victorySub.textContent = isNewBest
+          ? "Nuovo record personale!"
+          : "Tutte le 8 sequenze completate.";
+        els.victoryModal.classList.add("open");
+        sfx.win();
+        startConfetti(els.confettiCanvas);
+      }
+
+      function performMove(fromCol, startIdx, toCol) {
+        if (fromCol === toCol || state.won) return false;
+        const moving = state.columns[fromCol][startIdx];
+        if (!moving || !isMovableRun(fromCol, startIdx)) return false;
+        if (!canDropOn(moving, toCol)) return false;
+
+        startTimer();
+        pushHistory();
+        clearHints();
+
+        const slice = state.columns[fromCol].splice(startIdx);
+        state.columns[toCol].push(...slice);
+
+        const src = state.columns[fromCol];
+        if (src.length > 0 && !src[src.length - 1].faceUp) {
+          src[src.length - 1].faceUp = true;
+        }
+
+        state.moves++;
+        state.score = Math.max(0, state.score - 1);
+        sfx.move();
+        checkCompletedRuns();
+        render();
+        return true;
+      }
+
+      function dealFromStock() {
+        if (state.won || state.stock.length === 0) return;
+        const emptyCols = [];
+        for (let c = 0; c < 10; c++) {
+          if (state.columns[c].length === 0) emptyCols.push(c);
+        }
+        if (emptyCols.length > 0) {
+          sfx.error();
+          toast("Riempi tutte le colonne vuote prima di pescare.");
+          emptyCols.forEach(c => {
+            const slot = els.tableau.querySelector(`.column[data-col="${c}"] .slot`);
+            if (slot) {
+              slot.classList.remove("empty-pulse");
+              void slot.offsetWidth;
+              slot.classList.add("empty-pulse");
+            }
+          });
+          return;
+        }
+
+        startTimer();
+        pushHistory();
+        clearHints();
+
+        for (let c = 0; c < 10; c++) {
+          const card = state.stock.pop();
+          if (card) {
+            card.faceUp = true;
+            state.columns[c].push(card);
+          }
+        }
+        state.moves++;
+        state.score = Math.max(0, state.score - 1);
+        sfx.deal();
+        checkCompletedRuns();
+        render();
+      }
+
+      function undo() {
+        if (state.history.length === 0 || state.won) return;
+        clearHints();
+        const snap = state.history.pop();
+        state.columns = snap.columns;
+        state.stock = snap.stock;
+        state.foundations = snap.foundations;
+        state.score = Math.max(0, snap.score - 1);
+        state.moves = snap.moves + 1;
+        sfx.move();
+        render();
+      }
+
+      function findBestTarget(fromCol, startIdx) {
+        const moving = state.columns[fromCol][startIdx];
+        if (!moving) return -1;
+        let sameSuitCol = -1;
+        let anySuitCol = -1;
+        let emptyCol = -1;
+
+        for (let c = 0; c < 10; c++) {
+          if (c === fromCol) continue;
+          const col = state.columns[c];
+          if (col.length === 0) {
+            if (emptyCol === -1) emptyCol = c;
+          } else {
+            const top = col[col.length - 1];
+            if (top.faceUp && top.rank === moving.rank + 1) {
+              if (top.suit === moving.suit && sameSuitCol === -1) sameSuitCol = c;
+              else if (anySuitCol === -1) anySuitCol = c;
+            }
+          }
+        }
+        if (sameSuitCol !== -1) return sameSuitCol;
+        if (anySuitCol !== -1) return anySuitCol;
+        return emptyCol;
+      }
+
+      function clearHints() {
+        clearTimeout(hintTimer);
+        document.querySelectorAll(".hint-source, .hint-target").forEach(el => {
+          el.classList.remove("hint-source", "hint-target");
+        });
+      }
+
+      function showHint() {
+        if (state.won) return;
+        clearHints();
+        const candidates = [];
+
+        for (let c = 0; c < 10; c++) {
+          const col = state.columns[c];
+          for (let i = 0; i < col.length; i++) {
+            if (!isMovableRun(c, i)) continue;
+            const card = col[i];
+            const prev = i > 0 ? col[i - 1] : null;
+            const exposesHidden = prev && !prev.faceUp;
+            const breaksSameSuit = prev && prev.faceUp && prev.suit === card.suit && prev.rank === card.rank + 1;
+
+            for (let t = 0; t < 10; t++) {
+              if (t === c) continue;
+              const target = state.columns[t];
+              if (!canDropOn(card, t)) continue;
+              if (target.length === 0 && i === 0) continue;
+              if (breaksSameSuit && target.length > 0 && target[target.length - 1].suit !== card.suit) {
+                continue;
+              }
+              let priority = 0;
+              if (target.length > 0) {
+                const top = target[target.length - 1];
+                if (top.suit === card.suit) priority += 100;
+                else priority += 30;
+              } else {
+                priority += 10;
+              }
+              if (exposesHidden) priority += 40;
+              if (i === 0 && target.length > 0) priority += 20;
+              if (breaksSameSuit && target.length === 0) priority -= 35;
+
+              priority += (col.length - i);
+              candidates.push({ fromCol: c, startIdx: i, toCol: t, priority });
+            }
+          }
+        }
+
+        if (candidates.length === 0) {
+          toast(state.stock.length > 0
+            ? "Nessuna mossa trovata: pesca nuove carte."
+            : "Nessuna mossa utile trovata.");
+          return;
+        }
+
+        candidates.sort((a, b) => b.priority - a.priority);
+        const best = candidates[0];
+
+        const srcColEl = els.tableau.querySelector(`.column[data-col="${best.fromCol}"]`);
+        if (srcColEl) {
+          srcColEl.querySelectorAll(".card").forEach(el => {
+            if (Number(el.dataset.idx) >= best.startIdx) {
+              el.classList.add("hint-source");
+            }
+          });
+        }
+
+        const dstColEl = els.tableau.querySelector(`.column[data-col="${best.toCol}"]`);
+        if (dstColEl) {
+          const cards = dstColEl.querySelectorAll(".card");
+          if (cards.length > 0) cards[cards.length - 1].classList.add("hint-target");
+          else dstColEl.querySelector(".slot")?.classList.add("hint-target");
+        }
+
+        hintTimer = setTimeout(clearHints, 2200);
+      }
+
+      function computeOffsets(col) {
+        const availH = Math.max(220, els.tableau.clientHeight - 150);
+        let downStep = 10;
+        let upStep = 28;
+        const downCount = col.filter((c, i) => i < col.length - 1 && !c.faceUp).length;
+        const upCount = col.filter((c, i) => i < col.length - 1 && c.faceUp).length;
+        const total = downCount * downStep + upCount * upStep;
+
+        if (total > availH && total > 0) {
+          const ratio = availH / total;
+          downStep = Math.max(5, Math.floor(downStep * ratio));
+          upStep = Math.max(16, Math.floor(upStep * ratio));
+        }
+
+        const offsets = [];
+        let y = 0;
+        for (let i = 0; i < col.length; i++) {
+          offsets.push(y);
+          y += col[i].faceUp ? upStep : downStep;
+        }
+        return { offsets, upStep };
+      }
+
+      function render() {
+        updateLayoutSizes(10, 1220);
+
+        els.scoreVal.textContent = state.score;
+        els.movesVal.textContent = state.moves;
+        els.timeVal.textContent = formatTime(state.elapsed);
+        const best = state.bestScores[state.suitCount];
+        els.bestVal.textContent = best === null ? "—" : best;
+        els.undoBtn.disabled = state.history.length === 0 || state.won;
+        els.soundBtn.textContent = state.sound ? "🔊" : "🔇";
+
+        // Foundations
+        els.foundations.innerHTML = "";
+        for (let i = 0; i < 8; i++) {
+          const slot = document.createElement("div");
+          slot.className = "slot";
+          if (i < state.foundations.length) {
+            slot.classList.add("filled");
+            const cardEl = createCardElement({ suit: state.foundations[i], rank: 13, faceUp: true });
+            cardEl.style.position = "relative";
+            slot.appendChild(cardEl);
+          } else {
+            slot.textContent = "♠";
+          }
+          els.foundations.appendChild(slot);
+        }
+
+        // Stock
+        const dealsLeft = Math.floor(state.stock.length / 10);
+        els.stockPile.innerHTML = "";
+        els.stockPile.classList.toggle("disabled", dealsLeft === 0 || state.won);
+        for (let i = 0; i < dealsLeft; i++) {
+          const layer = document.createElement("div");
+          layer.className = "card face-down stock-layer";
+          layer.style.left = `${i * 12}px`;
+          els.stockPile.appendChild(layer);
+        }
+        const badge = document.createElement("div");
+        badge.className = "stock-badge";
+        badge.textContent = dealsLeft;
+        els.stockPile.appendChild(badge);
+
+        // Tableau
+        els.tableau.innerHTML = "";
+        for (let c = 0; c < 10; c++) {
+          const col = state.columns[c];
+          const colEl = document.createElement("div");
+          colEl.className = "column";
+          colEl.dataset.col = c;
+
+          const slot = document.createElement("div");
+          slot.className = "slot column-slot";
+          colEl.appendChild(slot);
+
+          const { offsets } = computeOffsets(col);
+
+          let runStart = col.length - 1;
+          while (runStart > 0) {
+            const prev = col[runStart - 1];
+            const curr = col[runStart];
+            if (prev.faceUp && curr.faceUp && prev.suit === curr.suit && prev.rank === curr.rank + 1) {
+              runStart--;
+            } else {
+              break;
+            }
+          }
+
+          col.forEach((card, idx) => {
+            const movable = card.faceUp && idx >= runStart;
+            const locked = card.faceUp && !movable;
+            const cardEl = createCardElement(card, { movable, locked });
+            cardEl.style.top = `${offsets[idx]}px`;
+            cardEl.style.zIndex = idx + 1;
+            cardEl.dataset.col = c;
+            cardEl.dataset.idx = idx;
+
+            if (movable) {
+              cardEl.addEventListener("pointerdown", onCardPointerDown);
+            }
+            colEl.appendChild(cardEl);
+          });
+
+          els.tableau.appendChild(colEl);
+        }
+      }
+
+      function onCardPointerDown(e) {
+        if ((e.pointerType === "mouse" && e.button !== 0) || state.won || dragState) return;
+        const cardEl = e.currentTarget;
+        const fromCol = Number(cardEl.dataset.col);
+        const startIdx = Number(cardEl.dataset.idx);
+        if (!isMovableRun(fromCol, startIdx)) return;
+
+        e.preventDefault();
+        clearHints();
+
+        const rect = cardEl.getBoundingClientRect();
+        const colEl = els.tableau.querySelector(`.column[data-col="${fromCol}"]`);
+        const movingCards = state.columns[fromCol].slice(startIdx);
+
+        dragState = {
+          pointerId: e.pointerId,
+          fromCol,
+          startIdx,
+          movingCards,
+          startX: e.clientX,
+          startY: e.clientY,
+          offsetX: e.clientX - rect.left,
+          offsetY: e.clientY - rect.top,
+          moved: false,
+          stackEl: null,
+          hiddenEls: [],
+          hoverCol: -1,
+          step: 28,
+          colEl,
+        };
+
+        window.addEventListener("pointermove", onPointerMove);
+        window.addEventListener("pointerup", onPointerUp);
+        window.addEventListener("pointercancel", onPointerCancel);
+      }
+
+      function startDragVisual() {
+        if (!dragState || dragState.stackEl) return;
+        const stack = document.createElement("div");
+        stack.className = "drag-stack";
+        stack.style.left = `${dragState.startX - dragState.offsetX}px`;
+        stack.style.top = `${dragState.startY - dragState.offsetY}px`;
+
+        dragState.movingCards.forEach((card, i) => {
+          const el = createCardElement(card, { movable: true });
+          el.style.top = `${i * dragState.step}px`;
+          el.style.left = "0px";
+          stack.appendChild(el);
+        });
+
+        els.dragLayer.appendChild(stack);
+        dragState.stackEl = stack;
+
+        dragState.colEl.querySelectorAll(".card").forEach(el => {
+          if (Number(el.dataset.idx) >= dragState.startIdx) {
+            el.style.visibility = "hidden";
+            dragState.hiddenEls.push(el);
+          }
+        });
+      }
+
+      function clearDropHover() {
+        document.querySelectorAll(".drop-hover").forEach(el => el.classList.remove("drop-hover"));
+      }
+
+      function findDropColumn(clientX, clientY) {
+        const cols = Array.from(els.tableau.querySelectorAll(".column"));
+        let bestCol = -1;
+        let bestDist = Infinity;
+        for (const colEl of cols) {
+          const r = colEl.getBoundingClientRect();
+          if (clientX >= r.left - 18 && clientX <= r.right + 18 && clientY >= r.top - 40) {
+            const center = (r.left + r.right) / 2;
+            const dist = Math.abs(clientX - center);
+            if (dist < bestDist) {
+              bestDist = dist;
+              bestCol = Number(colEl.dataset.col);
+            }
+          }
+        }
+        return bestCol;
+      }
+
+      function onPointerMove(e) {
+        if (!dragState || e.pointerId !== dragState.pointerId) return;
+        const dx = e.clientX - dragState.startX;
+        const dy = e.clientY - dragState.startY;
+        if (!dragState.moved && Math.hypot(dx, dy) > 5) {
+          dragState.moved = true;
+          startDragVisual();
+        }
+        if (dragState.moved && dragState.stackEl) {
+          dragState.stackEl.style.left = `${e.clientX - dragState.offsetX}px`;
+          dragState.stackEl.style.top = `${e.clientY - dragState.offsetY}px`;
+
+          const targetCol = findDropColumn(e.clientX, e.clientY);
+          clearDropHover();
+          if (
+            targetCol !== -1 &&
+            targetCol !== dragState.fromCol &&
+            canDropOn(dragState.movingCards[0], targetCol)
+          ) {
+            dragState.hoverCol = targetCol;
+            const dst = els.tableau.querySelector(`.column[data-col="${targetCol}"]`);
+            if (dst) {
+              const cards = dst.querySelectorAll(".card");
+              if (cards.length > 0) cards[cards.length - 1].classList.add("drop-hover");
+              else dst.querySelector(".slot")?.classList.add("drop-hover");
+            }
+          } else {
+            dragState.hoverCol = -1;
+          }
+        }
+      }
+
+      function cleanupDrag() {
+        window.removeEventListener("pointermove", onPointerMove);
+        window.removeEventListener("pointerup", onPointerUp);
+        window.removeEventListener("pointercancel", onPointerCancel);
+
+        const d = dragState;
+        dragState = null;
+        clearDropHover();
+
+        if (d?.stackEl) d.stackEl.remove();
+        if (d) d.hiddenEls.forEach(el => { el.style.visibility = ""; });
+        return d;
+      }
+
+      function onPointerCancel(e) {
+        if (!dragState || e.pointerId !== dragState.pointerId) return;
+        cleanupDrag();
+      }
+
+      function onPointerUp(e) {
+        if (!dragState || e.pointerId !== dragState.pointerId) return;
+        const d = cleanupDrag();
+        if (!d) return;
+
+        if (!d.moved) {
+          const targetCol = findBestTarget(d.fromCol, d.startIdx);
+          if (targetCol !== -1) performMove(d.fromCol, d.startIdx, targetCol);
+          else sfx.error();
+        } else if (d.hoverCol !== -1) {
+          performMove(d.fromCol, d.startIdx, d.hoverCol);
+        }
+      }
+
+      document.querySelectorAll(".mode-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const s = Number(btn.dataset.suits);
+          if (s === state.suitCount && state.moves === 0) return;
+          newGame(s);
+        });
+      });
+
+      els.stockPile.addEventListener("click", dealFromStock);
+      els.undoBtn.addEventListener("click", undo);
+      els.hintBtn.addEventListener("click", showHint);
+      els.newBtn.addEventListener("click", () => newGame(state.suitCount));
+      els.playAgainBtn.addEventListener("click", () => newGame(state.suitCount));
+      els.soundBtn.addEventListener("click", () => {
+        state.sound = !state.sound;
+        savePrefs();
+        els.soundBtn.textContent = state.sound ? "🔊" : "🔇";
+        if (state.sound) sfx.move();
+      });
+
+      window.addEventListener("keydown", e => {
+        if (e.key === "z" || e.key === "Z") undo();
+        else if (e.key === "h" || e.key === "H") showHint();
+        else if (e.key === "n" || e.key === "N") newGame(state.suitCount);
+      });
+
+      window.addEventListener("resize", () => {
+        updateLayoutSizes(10, 1220);
+        render();
+        resizeConfetti(els.confettiCanvas);
+      });
+
+      loadPrefs();
+      updateLayoutSizes(10, 1220);
+      newGame(state.suitCount);
+    })();
+  </script>
+</body>
+</html>

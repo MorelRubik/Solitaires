@@ -1,0 +1,952 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#10131a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Giochi" />
+  <link rel="manifest" href="../manifest.json" />
+  <link rel="apple-touch-icon" href="../icons/apple-touch-icon.png" />
+  <title>FreeCell · Solitari</title>
+  <link rel="stylesheet" href="../shared.css" />
+  <style>
+    :root {
+      --felt-1: #234978;
+      --felt-2: #153052;
+      --felt-3: #0b1b30;
+      --gold: #f3ca6b;
+      --gold-dim: rgba(243, 202, 107, 0.36);
+      --glass: rgba(8, 19, 36, 0.62);
+      --glass-border: rgba(255, 255, 255, 0.14);
+    }
+
+    .board {
+      max-width: 1060px;
+    }
+
+    .top-row {
+      display: grid;
+      grid-template-columns: repeat(8, var(--card-w));
+      justify-content: space-between;
+      gap: var(--gap);
+      flex-shrink: 0;
+      position: relative;
+    }
+
+    .cell-slot {
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: rgba(255, 255, 255, 0.18);
+    }
+
+    .foundation-slot {
+      font-size: 30px;
+    }
+
+    .foundation-slot.red-suit {
+      color: rgba(255, 135, 135, 0.34);
+    }
+
+    .tableau {
+      flex: 1;
+      display: grid;
+      grid-template-columns: repeat(8, var(--card-w));
+      justify-content: space-between;
+      gap: var(--gap);
+      position: relative;
+      min-height: 0;
+    }
+
+    .column {
+      position: relative;
+      height: 100%;
+    }
+
+    .column-slot {
+      position: absolute;
+      top: 0;
+      left: 0;
+    }
+
+    .btn-auto {
+      display: none;
+      background: linear-gradient(180deg, #69db7c, #37b24d);
+      color: #0b2613;
+      border-color: rgba(200, 255, 210, 0.55);
+    }
+
+    .btn-auto.visible {
+      display: inline-flex;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header class="hud">
+      <div class="hud-left">
+        <a class="btn" href="../index.html" title="Torna al menu">← Menu</a>
+        <div class="brand">
+          <span class="brand-icon">♦</span>
+          <span class="brand-text">FREECELL</span>
+        </div>
+      </div>
+
+      <div class="hud-center">
+        <div class="stat">
+          <span class="stat-label">Cap.</span>
+          <span class="stat-value" id="capVal">5</span>
+        </div>
+        <div class="stat">
+          <span class="stat-label">Mosse</span>
+          <span class="stat-value" id="movesVal">0</span>
+        </div>
+        <div class="stat">
+          <span class="stat-label">Tempo</span>
+          <span class="stat-value" id="timeVal">00:00</span>
+        </div>
+        <div class="stat">
+          <span class="stat-label">Record</span>
+          <span class="stat-value" id="bestVal">—</span>
+        </div>
+      </div>
+
+      <div class="hud-right">
+        <button class="btn btn-auto" id="autoBtn" title="Completa automaticamente">✨ Completa</button>
+        <button class="btn" id="undoBtn" title="Annulla ultima mossa (Z)">↶ Annulla</button>
+        <button class="btn" id="hintBtn" title="Suggerisci una mossa (H)">💡 Aiuto</button>
+        <button class="btn btn-primary" id="newBtn" title="Nuova partita (N)">↻ Nuova</button>
+        <button class="btn btn-icon" id="soundBtn" title="Audio on/off">🔊</button>
+      </div>
+    </header>
+
+    <main class="table-wrap">
+      <div class="board" id="board">
+        <div class="top-row" id="topRow">
+          <div class="slot cell-slot" data-cell="0"></div>
+          <div class="slot cell-slot" data-cell="1"></div>
+          <div class="slot cell-slot" data-cell="2"></div>
+          <div class="slot cell-slot" data-cell="3"></div>
+          <div class="slot foundation-slot" data-f="0"></div>
+          <div class="slot foundation-slot" data-f="1"></div>
+          <div class="slot foundation-slot" data-f="2"></div>
+          <div class="slot foundation-slot" data-f="3"></div>
+        </div>
+        <div class="tableau" id="tableau"></div>
+      </div>
+    </main>
+  </div>
+
+  <div class="drag-layer" id="dragLayer"></div>
+  <div class="toast" id="toast"></div>
+  <canvas id="confettiCanvas"></canvas>
+
+  <div class="modal-backdrop" id="victoryModal">
+    <div class="modal">
+      <div class="modal-crown">👑</div>
+      <h2>Vittoria!</h2>
+      <p id="victorySub">Tutte le 4 basi completate.</p>
+      <div class="modal-stats">
+        <div class="modal-stat">
+          <strong id="vMoves">0</strong>
+          <span>Mosse</span>
+        </div>
+        <div class="modal-stat">
+          <strong id="vTime">00:00</strong>
+          <span>Tempo</span>
+        </div>
+        <div class="modal-stat">
+          <strong id="vBest">—</strong>
+          <span>Record</span>
+        </div>
+      </div>
+      <div class="modal-actions">
+        <a class="btn" href="../index.html">← Menu</a>
+        <button class="btn btn-primary" id="playAgainBtn">↻ Gioca ancora</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="../shared.js"></script>
+  <script>
+    (() => {
+      const {
+        SUIT_META,
+        shuffle,
+        formatTime,
+        loadJson,
+        saveJson,
+        createSfx,
+        createCardElement,
+        showToast,
+        updateLayoutSizes,
+        startConfetti,
+        stopConfetti,
+        resizeConfetti,
+      } = window.Solitari;
+
+      const STORE_KEY = "solitari_freecell_v1";
+      const SUITS = ["spades", "hearts", "diamonds", "clubs"];
+
+      const state = {
+        columns: Array.from({ length: 8 }, () => []),
+        cells: [null, null, null, null],
+        foundations: [[], [], [], []],
+        moves: 0,
+        elapsed: 0,
+        started: false,
+        won: false,
+        history: [],
+        sound: true,
+        bestMoves: null,
+      };
+
+      const sfx = createSfx(() => state.sound);
+      let timerId = null;
+      let autoTimer = null;
+      let hintTimer = null;
+      let dragState = null;
+
+      const els = {
+        topRow: document.getElementById("topRow"),
+        tableau: document.getElementById("tableau"),
+        dragLayer: document.getElementById("dragLayer"),
+        capVal: document.getElementById("capVal"),
+        movesVal: document.getElementById("movesVal"),
+        timeVal: document.getElementById("timeVal"),
+        bestVal: document.getElementById("bestVal"),
+        autoBtn: document.getElementById("autoBtn"),
+        undoBtn: document.getElementById("undoBtn"),
+        hintBtn: document.getElementById("hintBtn"),
+        newBtn: document.getElementById("newBtn"),
+        soundBtn: document.getElementById("soundBtn"),
+        toast: document.getElementById("toast"),
+        victoryModal: document.getElementById("victoryModal"),
+        victorySub: document.getElementById("victorySub"),
+        vMoves: document.getElementById("vMoves"),
+        vTime: document.getElementById("vTime"),
+        vBest: document.getElementById("vBest"),
+        playAgainBtn: document.getElementById("playAgainBtn"),
+        confettiCanvas: document.getElementById("confettiCanvas"),
+      };
+
+      function loadPrefs() {
+        const data = loadJson(STORE_KEY, null);
+        if (!data) return;
+        if (typeof data.sound === "boolean") state.sound = data.sound;
+        if (typeof data.bestMoves === "number") state.bestMoves = data.bestMoves;
+      }
+
+      function savePrefs() {
+        saveJson(STORE_KEY, {
+          sound: state.sound,
+          bestMoves: state.bestMoves,
+        });
+      }
+
+      function toast(msg) {
+        showToast(els.toast, msg);
+      }
+
+      function cardColor(suit) {
+        return SUIT_META[suit].color;
+      }
+
+      function buildDeck() {
+        const deck = [];
+        let id = 1;
+        for (const suit of SUITS) {
+          for (let rank = 1; rank <= 13; rank++) {
+            deck.push({ id: id++, suit, rank, faceUp: true });
+          }
+        }
+        return shuffle(deck);
+      }
+
+      function cloneSnapshot() {
+        return {
+          columns: state.columns.map(col => col.map(c => ({ ...c }))),
+          cells: state.cells.map(c => c ? { ...c } : null),
+          foundations: state.foundations.map(f => f.map(c => ({ ...c }))),
+          moves: state.moves,
+        };
+      }
+
+      function pushHistory() {
+        state.history.push(cloneSnapshot());
+        if (state.history.length > 300) state.history.shift();
+      }
+
+      function startTimer() {
+        if (state.started || state.won) return;
+        state.started = true;
+        clearInterval(timerId);
+        timerId = setInterval(() => {
+          state.elapsed++;
+          els.timeVal.textContent = formatTime(state.elapsed);
+        }, 1000);
+      }
+
+      function stopTimer() {
+        clearInterval(timerId);
+        timerId = null;
+      }
+
+      function stopAuto() {
+        clearInterval(autoTimer);
+        autoTimer = null;
+      }
+
+      function newGame() {
+        stopTimer();
+        stopAuto();
+        stopConfetti(els.confettiCanvas);
+        clearHints();
+        els.victoryModal.classList.remove("open");
+
+        state.columns = Array.from({ length: 8 }, () => []);
+        state.cells = [null, null, null, null];
+        state.foundations = [[], [], [], []];
+        state.moves = 0;
+        state.elapsed = 0;
+        state.started = false;
+        state.won = false;
+        state.history = [];
+
+        const deck = buildDeck();
+        deck.forEach((card, i) => {
+          state.columns[i % 8].push(card);
+        });
+
+        render();
+        sfx.deal();
+      }
+
+      function maxMovable(toEmptyCol = false) {
+        const freeCells = state.cells.filter(c => c === null).length;
+        let emptyCols = state.columns.filter(c => c.length === 0).length;
+        if (toEmptyCol) emptyCols = Math.max(0, emptyCols - 1);
+        return (freeCells + 1) * (2 ** emptyCols);
+      }
+
+      function isOrderedRun(colIdx, startIdx) {
+        const col = state.columns[colIdx];
+        if (!col || startIdx < 0 || startIdx >= col.length) return false;
+        for (let i = startIdx; i < col.length - 1; i++) {
+          const a = col[i];
+          const b = col[i + 1];
+          if (cardColor(a.suit) === cardColor(b.suit) || a.rank !== b.rank + 1) return false;
+        }
+        return true;
+      }
+
+      function canPickRun(colIdx, startIdx) {
+        if (!isOrderedRun(colIdx, startIdx)) return false;
+        const len = state.columns[colIdx].length - startIdx;
+        return len <= maxMovable(false);
+      }
+
+      function canDropOnFoundation(card, fIdx) {
+        const pile = state.foundations[fIdx];
+        if (!pile) return false;
+        if (pile.length === 0) return card.rank === 1;
+        const top = pile[pile.length - 1];
+        return top.suit === card.suit && card.rank === top.rank + 1;
+      }
+
+      function findFoundationForCard(card) {
+        for (let f = 0; f < 4; f++) {
+          if (canDropOnFoundation(card, f)) return f;
+        }
+        return -1;
+      }
+
+      function canDropOnTableau(movingCards, colIdx) {
+        const col = state.columns[colIdx];
+        if (!col) return false;
+        const isTargetEmpty = col.length === 0;
+        if (movingCards.length > maxMovable(isTargetEmpty)) return false;
+        if (isTargetEmpty) return true;
+        const top = col[col.length - 1];
+        const first = movingCards[0];
+        return cardColor(top.suit) !== cardColor(first.suit) && top.rank === first.rank + 1;
+      }
+
+      function canAutoComplete() {
+        if (state.won) return false;
+        return state.columns.every(col => {
+          for (let i = 0; i < col.length - 1; i++) {
+            if (col[i].rank < col[i + 1].rank) return false;
+          }
+          return true;
+        });
+      }
+
+      function checkVictory() {
+        if (state.foundations.every(f => f.length === 13)) {
+          stopAuto();
+          state.won = true;
+          stopTimer();
+          let isNewBest = false;
+          if (state.bestMoves === null || state.moves < state.bestMoves) {
+            state.bestMoves = state.moves;
+            isNewBest = true;
+            savePrefs();
+          }
+          els.vMoves.textContent = state.moves;
+          els.vTime.textContent = formatTime(state.elapsed);
+          els.vBest.textContent = state.bestMoves;
+          els.victorySub.textContent = isNewBest
+            ? "Nuovo record di mosse!"
+            : "Tutte le 4 basi completate.";
+          els.victoryModal.classList.add("open");
+          sfx.win();
+          startConfetti(els.confettiCanvas);
+          return true;
+        }
+        return false;
+      }
+
+      function performMove(source, target) {
+        if (state.won) return false;
+        let moving = [];
+        if (source.type === "cell") {
+          const card = state.cells[source.cell];
+          if (!card) return false;
+          moving = [card];
+        } else if (source.type === "tableau") {
+          if (!isOrderedRun(source.col, source.idx)) return false;
+          moving = state.columns[source.col].slice(source.idx);
+        }
+
+        if (moving.length === 0) return false;
+
+        if (target.type === "foundation") {
+          if (moving.length !== 1 || !canDropOnFoundation(moving[0], target.f)) return false;
+        } else if (target.type === "cell") {
+          if (moving.length !== 1 || state.cells[target.cell] !== null) return false;
+        } else if (target.type === "tableau") {
+          if (source.type === "tableau" && source.col === target.col) return false;
+          if (!canDropOnTableau(moving, target.col)) {
+            if (moving.length > maxMovable(state.columns[target.col].length === 0)) {
+              toast(`Troppo carte: massimo ${maxMovable(state.columns[target.col].length === 0)} con gli spazi liberi attuali.`);
+            }
+            return false;
+          }
+        } else {
+          return false;
+        }
+
+        startTimer();
+        pushHistory();
+        clearHints();
+
+        if (source.type === "cell") {
+          state.cells[source.cell] = null;
+        } else if (source.type === "tableau") {
+          state.columns[source.col].splice(source.idx);
+        }
+
+        if (target.type === "foundation") {
+          state.foundations[target.f].push(moving[0]);
+          sfx.complete();
+        } else if (target.type === "cell") {
+          state.cells[target.cell] = moving[0];
+          sfx.move();
+        } else {
+          state.columns[target.col].push(...moving);
+          sfx.move();
+        }
+
+        state.moves++;
+        render();
+        checkVictory();
+        return true;
+      }
+
+      function startAutoComplete() {
+        if (!canAutoComplete() || autoTimer) return;
+        clearHints();
+        autoTimer = setInterval(() => {
+          let moved = false;
+          for (let i = 0; i < 4; i++) {
+            const card = state.cells[i];
+            if (!card) continue;
+            const f = findFoundationForCard(card);
+            if (f !== -1) {
+              performMove({ type: "cell", cell: i }, { type: "foundation", f });
+              moved = true;
+              break;
+            }
+          }
+          if (!moved) {
+            for (let c = 0; c < 8; c++) {
+              const col = state.columns[c];
+              if (col.length === 0) continue;
+              const top = col[col.length - 1];
+              const f = findFoundationForCard(top);
+              if (f !== -1) {
+                performMove({ type: "tableau", col: c, idx: col.length - 1 }, { type: "foundation", f });
+                moved = true;
+                break;
+              }
+            }
+          }
+          if (!moved || state.won) stopAuto();
+        }, 80);
+      }
+
+      function undo() {
+        if (state.history.length === 0 || state.won) return;
+        stopAuto();
+        clearHints();
+        const snap = state.history.pop();
+        state.columns = snap.columns;
+        state.cells = snap.cells;
+        state.foundations = snap.foundations;
+        state.moves = snap.moves + 1;
+        sfx.move();
+        render();
+      }
+
+      function clearHints() {
+        clearTimeout(hintTimer);
+        document.querySelectorAll(".hint-source, .hint-target").forEach(el => {
+          el.classList.remove("hint-source", "hint-target");
+        });
+      }
+
+      function showHint() {
+        if (state.won) return;
+        clearHints();
+
+        // 1. Foundation from cells
+        for (let i = 0; i < 4; i++) {
+          const card = state.cells[i];
+          if (!card) continue;
+          const f = findFoundationForCard(card);
+          if (f !== -1) {
+            els.topRow.querySelector(`.cell-slot[data-cell="${i}"] .card`)?.classList.add("hint-source");
+            els.topRow.querySelector(`.foundation-slot[data-f="${f}"]`)?.classList.add("hint-target");
+            hintTimer = setTimeout(clearHints, 2200);
+            return;
+          }
+        }
+
+        // 2. Foundation from tableau
+        for (let c = 0; c < 8; c++) {
+          const col = state.columns[c];
+          if (col.length === 0) continue;
+          const f = findFoundationForCard(col[col.length - 1]);
+          if (f !== -1) {
+            highlightTableauSource(c, col.length - 1);
+            els.topRow.querySelector(`.foundation-slot[data-f="${f}"]`)?.classList.add("hint-target");
+            hintTimer = setTimeout(clearHints, 2200);
+            return;
+          }
+        }
+
+        // 3. Cell to non-empty tableau
+        for (let i = 0; i < 4; i++) {
+          const card = state.cells[i];
+          if (!card) continue;
+          for (let t = 0; t < 8; t++) {
+            if (state.columns[t].length > 0 && canDropOnTableau([card], t)) {
+              els.topRow.querySelector(`.cell-slot[data-cell="${i}"] .card`)?.classList.add("hint-source");
+              highlightTableauTarget(t);
+              hintTimer = setTimeout(clearHints, 2200);
+              return;
+            }
+          }
+        }
+
+        // 4. Tableau run to non-empty tableau
+        for (let c = 0; c < 8; c++) {
+          const col = state.columns[c];
+          for (let i = 0; i < col.length; i++) {
+            if (!canPickRun(c, i)) continue;
+            const prev = i > 0 ? col[i - 1] : null;
+            if (prev && cardColor(prev.suit) !== cardColor(col[i].suit) && prev.rank === col[i].rank + 1) continue;
+            const moving = col.slice(i);
+            for (let t = 0; t < 8; t++) {
+              if (t === c || state.columns[t].length === 0) continue;
+              if (canDropOnTableau(moving, t)) {
+                highlightTableauSource(c, i);
+                highlightTableauTarget(t);
+                hintTimer = setTimeout(clearHints, 2200);
+                return;
+              }
+            }
+          }
+        }
+
+        // 5. Move top card to free cell
+        const freeCell = state.cells.indexOf(null);
+        if (freeCell !== -1) {
+          for (let c = 0; c < 8; c++) {
+            const col = state.columns[c];
+            if (col.length > 1) {
+              highlightTableauSource(c, col.length - 1);
+              els.topRow.querySelector(`.cell-slot[data-cell="${freeCell}"]`)?.classList.add("hint-target");
+              hintTimer = setTimeout(clearHints, 2200);
+              return;
+            }
+          }
+        }
+
+        toast("Nessuna mossa utile trovata.");
+      }
+
+      function highlightTableauSource(col, startIdx) {
+        const colEl = els.tableau.querySelector(`.column[data-col="${col}"]`);
+        if (!colEl) return;
+        colEl.querySelectorAll(".card").forEach(el => {
+          if (Number(el.dataset.idx) >= startIdx) el.classList.add("hint-source");
+        });
+      }
+
+      function highlightTableauTarget(col) {
+        const colEl = els.tableau.querySelector(`.column[data-col="${col}"]`);
+        if (!colEl) return;
+        const cards = colEl.querySelectorAll(".card");
+        if (cards.length > 0) cards[cards.length - 1].classList.add("hint-target");
+        else colEl.querySelector(".slot")?.classList.add("hint-target");
+      }
+
+      function computeOffsets(col) {
+        const availH = Math.max(200, els.tableau.clientHeight - 150);
+        let step = 28;
+        const count = Math.max(0, col.length - 1);
+        if (count * step > availH && count > 0) {
+          step = Math.max(15, Math.floor(availH / count));
+        }
+        return col.map((_, i) => i * step);
+      }
+
+      function render() {
+        updateLayoutSizes(8, 1040);
+
+        els.capVal.textContent = maxMovable(false);
+        els.movesVal.textContent = state.moves;
+        els.timeVal.textContent = formatTime(state.elapsed);
+        els.bestVal.textContent = state.bestMoves === null ? "—" : state.bestMoves;
+        els.undoBtn.disabled = state.history.length === 0 || state.won;
+        els.soundBtn.textContent = state.sound ? "🔊" : "🔇";
+        els.autoBtn.classList.toggle("visible", canAutoComplete());
+
+        // Free cells
+        for (let i = 0; i < 4; i++) {
+          const slot = els.topRow.querySelector(`.cell-slot[data-cell="${i}"]`);
+          const card = state.cells[i];
+          slot.innerHTML = "";
+          slot.classList.toggle("filled", card !== null);
+          if (card) {
+            const cardEl = createCardElement(card, { movable: true });
+            cardEl.style.position = "relative";
+            cardEl.dataset.src = "cell";
+            cardEl.dataset.cell = i;
+            cardEl.addEventListener("pointerdown", onCardPointerDown);
+            slot.appendChild(cardEl);
+          } else {
+            slot.textContent = "LIBERA";
+          }
+        }
+
+        // Foundations
+        SUITS.forEach((suit, f) => {
+          const slot = els.topRow.querySelector(`.foundation-slot[data-f="${f}"]`);
+          const pile = state.foundations[f];
+          slot.innerHTML = "";
+          slot.classList.toggle("filled", pile.length > 0);
+          slot.classList.toggle("red-suit", cardColor(suit) === "red" && pile.length === 0);
+          if (pile.length > 0) {
+            const cardEl = createCardElement(pile[pile.length - 1], { locked: true });
+            cardEl.style.position = "relative";
+            slot.appendChild(cardEl);
+          } else {
+            slot.textContent = SUIT_META[suit].symbol;
+          }
+        });
+
+        // Tableau
+        els.tableau.innerHTML = "";
+        for (let c = 0; c < 8; c++) {
+          const col = state.columns[c];
+          const colEl = document.createElement("div");
+          colEl.className = "column";
+          colEl.dataset.col = c;
+
+          const slot = document.createElement("div");
+          slot.className = "slot column-slot";
+          colEl.appendChild(slot);
+
+          const offsets = computeOffsets(col);
+
+          let runStart = col.length - 1;
+          while (runStart > 0) {
+            const prev = col[runStart - 1];
+            const curr = col[runStart];
+            if (cardColor(prev.suit) !== cardColor(curr.suit) && prev.rank === curr.rank + 1) {
+              runStart--;
+            } else {
+              break;
+            }
+          }
+          const cap = maxMovable(false);
+          const pickStart = Math.max(runStart, col.length - cap);
+
+          col.forEach((card, idx) => {
+            const movable = idx >= pickStart;
+            const locked = !movable;
+            const cardEl = createCardElement(card, { movable, locked });
+            cardEl.style.top = `${offsets[idx]}px`;
+            cardEl.style.zIndex = idx + 1;
+            cardEl.dataset.src = "tableau";
+            cardEl.dataset.col = c;
+            cardEl.dataset.idx = idx;
+            if (movable) cardEl.addEventListener("pointerdown", onCardPointerDown);
+            colEl.appendChild(cardEl);
+          });
+
+          els.tableau.appendChild(colEl);
+        }
+      }
+
+      function onCardPointerDown(e) {
+        if ((e.pointerType === "mouse" && e.button !== 0) || state.won || autoTimer || dragState) return;
+        const el = e.currentTarget;
+        const srcType = el.dataset.src;
+        let source;
+        let movingCards = [];
+
+        if (srcType === "cell") {
+          const cell = Number(el.dataset.cell);
+          if (!state.cells[cell]) return;
+          source = { type: "cell", cell };
+          movingCards = [state.cells[cell]];
+        } else {
+          const col = Number(el.dataset.col);
+          const idx = Number(el.dataset.idx);
+          if (!canPickRun(col, idx)) return;
+          source = { type: "tableau", col, idx };
+          movingCards = state.columns[col].slice(idx);
+        }
+
+        e.preventDefault();
+        clearHints();
+        const rect = el.getBoundingClientRect();
+
+        dragState = {
+          pointerId: e.pointerId,
+          source,
+          movingCards,
+          startX: e.clientX,
+          startY: e.clientY,
+          offsetX: e.clientX - rect.left,
+          offsetY: e.clientY - rect.top,
+          moved: false,
+          stackEl: null,
+          hiddenEls: [],
+          hoverTarget: null,
+          step: 26,
+          originEl: el,
+        };
+
+        window.addEventListener("pointermove", onPointerMove);
+        window.addEventListener("pointerup", onPointerUp);
+        window.addEventListener("pointercancel", onPointerCancel);
+      }
+
+      function startDragVisual() {
+        if (!dragState || dragState.stackEl) return;
+        const stack = document.createElement("div");
+        stack.className = "drag-stack";
+        stack.style.left = `${dragState.startX - dragState.offsetX}px`;
+        stack.style.top = `${dragState.startY - dragState.offsetY}px`;
+
+        dragState.movingCards.forEach((card, i) => {
+          const el = createCardElement(card, { movable: true });
+          el.style.top = `${i * dragState.step}px`;
+          el.style.left = "0px";
+          stack.appendChild(el);
+        });
+
+        els.dragLayer.appendChild(stack);
+        dragState.stackEl = stack;
+
+        if (dragState.source.type === "tableau") {
+          const colEl = els.tableau.querySelector(`.column[data-col="${dragState.source.col}"]`);
+          colEl?.querySelectorAll(".card").forEach(el => {
+            if (Number(el.dataset.idx) >= dragState.source.idx) {
+              el.style.visibility = "hidden";
+              dragState.hiddenEls.push(el);
+            }
+          });
+        } else {
+          dragState.originEl.style.visibility = "hidden";
+          dragState.hiddenEls.push(dragState.originEl);
+        }
+      }
+
+      function clearDropHover() {
+        document.querySelectorAll(".drop-hover").forEach(el => el.classList.remove("drop-hover"));
+      }
+
+      function findDropTarget(clientX, clientY) {
+        if (dragState.movingCards.length === 1) {
+          const card = dragState.movingCards[0];
+          for (const slot of els.topRow.querySelectorAll(".foundation-slot")) {
+            const r = slot.getBoundingClientRect();
+            if (clientX >= r.left - 12 && clientX <= r.right + 12 && clientY >= r.top - 12 && clientY <= r.bottom + 12) {
+              const f = Number(slot.dataset.f);
+              if (canDropOnFoundation(card, f)) return { type: "foundation", f, el: slot };
+            }
+          }
+          for (const slot of els.topRow.querySelectorAll(".cell-slot")) {
+            const r = slot.getBoundingClientRect();
+            if (clientX >= r.left - 12 && clientX <= r.right + 12 && clientY >= r.top - 12 && clientY <= r.bottom + 12) {
+              const cell = Number(slot.dataset.cell);
+              if (state.cells[cell] === null && !(dragState.source.type === "cell" && dragState.source.cell === cell)) {
+                return { type: "cell", cell, el: slot };
+              }
+            }
+          }
+        }
+
+        const cols = Array.from(els.tableau.querySelectorAll(".column"));
+        let bestCol = -1;
+        let bestDist = Infinity;
+        for (const colEl of cols) {
+          const r = colEl.getBoundingClientRect();
+          if (clientX >= r.left - 18 && clientX <= r.right + 18 && clientY >= r.top - 26) {
+            const dist = Math.abs(clientX - (r.left + r.right) / 2);
+            if (dist < bestDist) {
+              bestDist = dist;
+              bestCol = Number(colEl.dataset.col);
+            }
+          }
+        }
+        if (bestCol !== -1 && !(dragState.source.type === "tableau" && dragState.source.col === bestCol)) {
+          if (canDropOnTableau(dragState.movingCards, bestCol)) {
+            const colEl = els.tableau.querySelector(`.column[data-col="${bestCol}"]`);
+            const cards = colEl.querySelectorAll(".card");
+            return {
+              type: "tableau",
+              col: bestCol,
+              el: cards.length > 0 ? cards[cards.length - 1] : colEl.querySelector(".slot"),
+            };
+          }
+        }
+        return null;
+      }
+
+      function onPointerMove(e) {
+        if (!dragState || e.pointerId !== dragState.pointerId) return;
+        const dx = e.clientX - dragState.startX;
+        const dy = e.clientY - dragState.startY;
+        if (!dragState.moved && Math.hypot(dx, dy) > 5) {
+          dragState.moved = true;
+          startDragVisual();
+        }
+        if (dragState.moved && dragState.stackEl) {
+          dragState.stackEl.style.left = `${e.clientX - dragState.offsetX}px`;
+          dragState.stackEl.style.top = `${e.clientY - dragState.offsetY}px`;
+          clearDropHover();
+          const t = findDropTarget(e.clientX, e.clientY);
+          dragState.hoverTarget = t;
+          if (t?.el) t.el.classList.add("drop-hover");
+        }
+      }
+
+      function cleanupDrag() {
+        window.removeEventListener("pointermove", onPointerMove);
+        window.removeEventListener("pointerup", onPointerUp);
+        window.removeEventListener("pointercancel", onPointerCancel);
+        const d = dragState;
+        dragState = null;
+        clearDropHover();
+        if (d?.stackEl) d.stackEl.remove();
+        if (d) d.hiddenEls.forEach(el => { el.style.visibility = ""; });
+        return d;
+      }
+
+      function onPointerCancel(e) {
+        if (!dragState || e.pointerId !== dragState.pointerId) return;
+        cleanupDrag();
+      }
+
+      function smartTapMove(source, movingCards) {
+        if (movingCards.length === 1) {
+          const f = findFoundationForCard(movingCards[0]);
+          if (f !== -1) return performMove(source, { type: "foundation", f });
+        }
+
+        // Prefer non-empty tableau column
+        let emptyCol = -1;
+        for (let c = 0; c < 8; c++) {
+          if (source.type === "tableau" && source.col === c) continue;
+          if (state.columns[c].length === 0) {
+            if (canDropOnTableau(movingCards, c) && emptyCol === -1) emptyCol = c;
+          } else if (canDropOnTableau(movingCards, c)) {
+            return performMove(source, { type: "tableau", col: c });
+          }
+        }
+        if (emptyCol !== -1) return performMove(source, { type: "tableau", col: emptyCol });
+
+        // Fallback to free cell for single card
+        if (movingCards.length === 1 && source.type !== "cell") {
+          const cell = state.cells.indexOf(null);
+          if (cell !== -1) return performMove(source, { type: "cell", cell });
+        }
+
+        sfx.error();
+        return false;
+      }
+
+      function onPointerUp(e) {
+        if (!dragState || e.pointerId !== dragState.pointerId) return;
+        const d = cleanupDrag();
+        if (!d) return;
+
+        if (!d.moved) {
+          smartTapMove(d.source, d.movingCards);
+        } else if (d.hoverTarget) {
+          performMove(d.source, d.hoverTarget);
+        }
+      }
+
+      els.autoBtn.addEventListener("click", startAutoComplete);
+      els.undoBtn.addEventListener("click", undo);
+      els.hintBtn.addEventListener("click", showHint);
+      els.newBtn.addEventListener("click", newGame);
+      els.playAgainBtn.addEventListener("click", newGame);
+      els.soundBtn.addEventListener("click", () => {
+        state.sound = !state.sound;
+        savePrefs();
+        els.soundBtn.textContent = state.sound ? "🔊" : "🔇";
+        if (state.sound) sfx.move();
+      });
+
+      window.addEventListener("keydown", e => {
+        if (e.key === "z" || e.key === "Z") undo();
+        else if (e.key === "h" || e.key === "H") showHint();
+        else if (e.key === "n" || e.key === "N") newGame();
+      });
+
+      window.addEventListener("resize", () => {
+        updateLayoutSizes(8, 1040);
+        render();
+        resizeConfetti(els.confettiCanvas);
+      });
+
+      loadPrefs();
+      updateLayoutSizes(8, 1040);
+      newGame();
+    })();
+  </script>
+</body>
+</html>

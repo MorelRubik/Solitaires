@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#10131a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Giochi" />
+  <link rel="manifest" href="../manifest.json" />
+  <link rel="apple-touch-icon" href="../icons/apple-touch-icon.png" />
+  <title>Memory · Giochi</title>
+  <link rel="stylesheet" href="../shared.css" />
+  <style>
+    :root {
+      --gold: #fcc2d7;
+      --gold-dim: rgba(252, 194, 215, 0.4);
+      --glass: rgba(34, 20, 62, 0.66);
+      --glass-border: rgba(229, 219, 255, 0.2);
+      --tile-size: 96px;
+    }
+
+    body {
+      background:
+        radial-gradient(ellipse at 18% 18%, rgba(151, 117, 250, 0.34) 0%, transparent 45%),
+        radial-gradient(ellipse at 82% 82%, rgba(247, 131, 172, 0.24) 0%, transparent 45%),
+        linear-gradient(155deg, #2d1b4e 0%, #1f143a 55%, #140c26 100%);
+    }
+
+    body::before {
+      opacity: 0.06;
+    }
+
+    .brand { color: #f3d9fa; }
+
+    .brand-icon {
+      background: linear-gradient(145deg, #da77f2, #7950f2);
+      border-color: rgba(255, 255, 255, 0.42);
+      color: #fff;
+    }
+
+    .mode-btn.active {
+      background: #fcc2d7;
+      color: #2b123d;
+    }
+
+    .btn-primary {
+      background: linear-gradient(180deg, #ffdeeb, #f783ac);
+      color: #2b0f26;
+      border-color: rgba(255, 255, 255, 0.5);
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background: linear-gradient(180deg, #ffecf3, #fa9cbd);
+    }
+
+    .stat {
+      background: rgba(15, 8, 30, 0.34);
+      border-color: rgba(229, 219, 255, 0.14);
+    }
+
+    .modal {
+      background: linear-gradient(180deg, #3b2363, #23143d);
+      border-color: rgba(252, 194, 215, 0.42);
+    }
+
+    .modal h2 { color: #fcc2d7; }
+
+    .board-wrap {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      width: 100%;
+      min-height: 0;
+    }
+
+    .memory-grid {
+      display: grid;
+      gap: 12px;
+      perspective: 900px;
+    }
+
+    .m-card {
+      width: var(--tile-size);
+      height: var(--tile-size);
+      border: none;
+      padding: 0;
+      background: transparent;
+      cursor: pointer;
+      position: relative;
+      transform-style: preserve-3d;
+      transition: transform 0.34s cubic-bezier(0.25, 0.85, 0.35, 1.05);
+    }
+
+    .m-card.flipped, .m-card.matched {
+      transform: rotateY(180deg);
+      cursor: default;
+    }
+
+    .m-face {
+      position: absolute;
+      inset: 0;
+      border-radius: 14px;
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+      display: grid;
+      place-items: center;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.32);
+    }
+
+    .m-back {
+      background: linear-gradient(145deg, #7950f2, #5f3dc4);
+      border: 1.5px solid rgba(255, 255, 255, 0.28);
+      color: rgba(255, 255, 255, 0.42);
+      font-size: calc(var(--tile-size) * 0.34);
+      font-weight: 800;
+    }
+
+    .m-card:not(.flipped):not(.matched):hover .m-back {
+      background: linear-gradient(145deg, #845ef7, #6741d9);
+      border-color: rgba(252, 194, 215, 0.65);
+    }
+
+    .m-front {
+      transform: rotateY(180deg);
+      background: #fff9fc;
+      border: 2px solid #fcc2d7;
+      font-size: calc(var(--tile-size) * 0.5);
+      line-height: 1;
+    }
+
+    .m-card.matched .m-front {
+      background: #ebfbee;
+      border-color: #69db7c;
+      box-shadow: 0 0 0 2px rgba(105, 219, 124, 0.35), 0 8px 20px rgba(0, 0, 0, 0.25);
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header class="hud">
+      <div class="hud-left">
+        <a class="btn" href="../index.html" title="Torna al menu">← Menu</a>
+        <div class="brand">
+          <span class="brand-icon">★</span>
+          <span class="brand-text">MEMORY</span>
+        </div>
+        <div class="mode-switch" role="group" aria-label="Difficoltà">
+          <button class="mode-btn" data-diff="easy">Facile</button>
+          <button class="mode-btn" data-diff="medium">Medio</button>
+          <button class="mode-btn" data-diff="hard">Difficile</button>
+        </div>
+      </div>
+
+      <div class="hud-center">
+        <div class="stat">
+          <span class="stat-label">Coppie</span>
+          <span class="stat-value" id="pairsVal">0/6</span>
+        </div>
+        <div class="stat">
+          <span class="stat-label">Mosse</span>
+          <span class="stat-value" id="movesVal">0</span>
+        </div>
+        <div class="stat">
+          <span class="stat-label">Tempo</span>
+          <span class="stat-value" id="timeVal">00:00</span>
+        </div>
+        <div class="stat">
+          <span class="stat-label">Record</span>
+          <span class="stat-value" id="bestVal">—</span>
+        </div>
+      </div>
+
+      <div class="hud-right">
+        <button class="btn btn-primary" id="newBtn" title="Nuova partita (N)">↻ Nuova</button>
+        <button class="btn btn-icon" id="soundBtn" title="Audio on/off">🔊</button>
+      </div>
+    </header>
+
+    <main class="table-wrap">
+      <div class="board-wrap">
+        <div class="memory-grid" id="grid" aria-label="Griglia Memory"></div>
+      </div>
+    </main>
+  </div>
+
+  <div class="toast" id="toast"></div>
+  <canvas id="confettiCanvas"></canvas>
+
+  <div class="modal-backdrop" id="victoryModal">
+    <div class="modal">
+      <div class="modal-crown">✨</div>
+      <h2>Vittoria!</h2>
+      <p id="victorySub">Tutte le coppie trovate.</p>
+      <div class="modal-stats">
+        <div class="modal-stat">
+          <strong id="vMoves">0</strong>
+          <span>Mosse</span>
+        </div>
+        <div class="modal-stat">
+          <strong id="vTime">00:00</strong>
+          <span>Tempo</span>
+        </div>
+        <div class="modal-stat">
+          <strong id="vBest">—</strong>
+          <span>Record</span>
+        </div>
+      </div>
+      <div class="modal-actions">
+        <a class="btn" href="../index.html">← Menu</a>
+        <button class="btn btn-primary" id="playAgainBtn">↻ Gioca ancora</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="../shared.js"></script>
+  <script>
+    (() => {
+      const {
+        shuffle,
+        formatTime,
+        loadJson,
+        saveJson,
+        createSfx,
+        startConfetti,
+        stopConfetti,
+        resizeConfetti,
+      } = window.Solitari;
+
+      const SYMBOLS = ["🍎", "🍋", "🍇", "🍓", "🦊", "🐳", "🦋", "🌻", "🚀", "🎸", "⚽", "🌙"];
+
+      const DIFFS = {
+        easy:   { label: "Facile",    cols: 4, rows: 3, pairs: 6 },
+        medium: { label: "Medio",     cols: 4, rows: 4, pairs: 8 },
+        hard:   { label: "Difficile", cols: 6, rows: 4, pairs: 12 },
+      };
+
+      const STORAGE_KEY = "giochi_memory_v1";
+      const prefs = loadJson(STORAGE_KEY, {
+        diff: "easy",
+        sound: true,
+        best: { easy: null, medium: null, hard: null },
+      });
+      const sfx = createSfx(() => prefs.sound);
+
+      const gridEl = document.getElementById("grid");
+      const pairsVal = document.getElementById("pairsVal");
+      const movesVal = document.getElementById("movesVal");
+      const timeVal = document.getElementById("timeVal");
+      const bestVal = document.getElementById("bestVal");
+      const newBtn = document.getElementById("newBtn");
+      const soundBtn = document.getElementById("soundBtn");
+      const modeBtns = Array.from(document.querySelectorAll(".mode-btn"));
+      const victoryModal = document.getElementById("victoryModal");
+      const victorySub = document.getElementById("victorySub");
+      const vMoves = document.getElementById("vMoves");
+      const vTime = document.getElementById("vTime");
+      const vBest = document.getElementById("vBest");
+      const playAgainBtn = document.getElementById("playAgainBtn");
+      const confettiCanvas = document.getElementById("confettiCanvas");
+
+      let diffKey = DIFFS[prefs.diff] ? prefs.diff : "easy";
+      let deck = [];
+      let flipped = [];
+      let locked = false;
+      let matchedPairs = 0;
+      let moves = 0;
+      let elapsed = 0;
+      let timerId = null;
+      let started = false;
+
+      function savePrefs() {
+        saveJson(STORAGE_KEY, prefs);
+      }
+
+      function updateTileSize() {
+        const cfg = DIFFS[diffKey];
+        const hudH = document.querySelector(".hud").offsetHeight || 58;
+        const availW = Math.max(260, window.innerWidth - 48);
+        const availH = Math.max(220, window.innerHeight - hudH - 72);
+        const byW = Math.floor((availW - (cfg.cols - 1) * 12) / cfg.cols);
+        const byH = Math.floor((availH - (cfg.rows - 1) * 12) / cfg.rows);
+        const size = Math.max(54, Math.min(118, byW, byH));
+        document.documentElement.style.setProperty("--tile-size", `${size}px`);
+      }
+
+      function stopTimer() {
+        if (timerId) {
+          clearInterval(timerId);
+          timerId = null;
+        }
+      }
+
+      function startTimer() {
+        if (timerId) return;
+        timerId = setInterval(() => {
+          elapsed += 1;
+          timeVal.textContent = formatTime(elapsed);
+        }, 1000);
+      }
+
+      function updateHud() {
+        const total = DIFFS[diffKey].pairs;
+        pairsVal.textContent = `${matchedPairs}/${total}`;
+        movesVal.textContent = moves;
+        timeVal.textContent = formatTime(elapsed);
+        const best = prefs.best[diffKey];
+        bestVal.textContent = best != null ? `${best}m` : "—";
+        soundBtn.textContent = prefs.sound ? "🔊" : "🔇";
+        modeBtns.forEach((b) => b.classList.toggle("active", b.dataset.diff === diffKey));
+      }
+
+      function finishGame() {
+        stopTimer();
+        const prev = prefs.best[diffKey];
+        const isBest = prev == null || moves < prev;
+        if (isBest) {
+          prefs.best[diffKey] = moves;
+          savePrefs();
+        }
+        updateHud();
+        sfx.win();
+        startConfetti(confettiCanvas);
+        victorySub.textContent = isBest
+          ? `Nuovo record su ${DIFFS[diffKey].label}!`
+          : `Tutte le coppie trovate (${DIFFS[diffKey].label}).`;
+        vMoves.textContent = moves;
+        vTime.textContent = formatTime(elapsed);
+        vBest.textContent = `${prefs.best[diffKey]}m`;
+        victoryModal.classList.add("open");
+      }
+
+      function flipCard(idx, el) {
+        if (locked || flipped.some((f) => f.idx === idx) || el.classList.contains("matched")) return;
+
+        if (!started) {
+          started = true;
+          startTimer();
+        }
+
+        el.classList.add("flipped");
+        flipped.push({ idx, el, symbol: deck[idx] });
+        sfx.move();
+
+        if (flipped.length < 2) return;
+
+        moves += 1;
+        updateHud();
+        const [a, b] = flipped;
+
+        if (a.symbol === b.symbol) {
+          a.el.classList.add("matched");
+          b.el.classList.add("matched");
+          flipped = [];
+          matchedPairs += 1;
+          sfx.complete();
+          updateHud();
+          if (matchedPairs === DIFFS[diffKey].pairs) {
+            setTimeout(finishGame, 320);
+          }
+        } else {
+          locked = true;
+          setTimeout(() => {
+            a.el.classList.remove("flipped");
+            b.el.classList.remove("flipped");
+            flipped = [];
+            locked = false;
+          }, 720);
+        }
+      }
+
+      function newGame(nextDiff = diffKey) {
+        diffKey = DIFFS[nextDiff] ? nextDiff : "easy";
+        prefs.diff = diffKey;
+        savePrefs();
+
+        const cfg = DIFFS[diffKey];
+        const chosen = shuffle(SYMBOLS.slice()).slice(0, cfg.pairs);
+        deck = shuffle([...chosen, ...chosen]);
+        flipped = [];
+        locked = false;
+        matchedPairs = 0;
+        moves = 0;
+        elapsed = 0;
+        started = false;
+
+        stopTimer();
+        stopConfetti(confettiCanvas);
+        victoryModal.classList.remove("open");
+        updateTileSize();
+
+        gridEl.innerHTML = "";
+        gridEl.style.gridTemplateColumns = `repeat(${cfg.cols}, var(--tile-size))`;
+
+        const frag = document.createDocumentFragment();
+        deck.forEach((sym, i) => {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "m-card";
+          btn.setAttribute("aria-label", `Carta ${i + 1}`);
+          btn.innerHTML = `
+            <span class="m-face m-back">?</span>
+            <span class="m-face m-front">${sym}</span>
+          `;
+          btn.addEventListener("click", () => flipCard(i, btn));
+          frag.appendChild(btn);
+        });
+        gridEl.appendChild(frag);
+        updateHud();
+      }
+
+      modeBtns.forEach((btn) => btn.addEventListener("click", () => newGame(btn.dataset.diff)));
+      newBtn.addEventListener("click", () => newGame());
+      playAgainBtn.addEventListener("click", () => newGame());
+      soundBtn.addEventListener("click", () => {
+        prefs.sound = !prefs.sound;
+        savePrefs();
+        updateHud();
+      });
+      window.addEventListener("keydown", (e) => {
+        if (e.key === "n" || e.key === "N") newGame();
+      });
+      window.addEventListener("resize", () => {
+        updateTileSize();
+        resizeConfetti(confettiCanvas);
+      });
+
+      newGame(diffKey);
+    })();
+  </script>
+</body>
+</html>

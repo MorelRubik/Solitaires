@@ -1,0 +1,770 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#10131a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Giochi" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
+  <title>Giochi</title>
+  <link rel="stylesheet" href="shared.css" />
+  <style>
+    body {
+      overflow: auto;
+      background:
+        radial-gradient(circle at 18% 20%, rgba(76, 110, 245, 0.18) 0%, transparent 42%),
+        radial-gradient(circle at 82% 78%, rgba(32, 201, 151, 0.16) 0%, transparent 44%),
+        radial-gradient(circle at 75% 18%, rgba(250, 176, 5, 0.1) 0%, transparent 38%),
+        linear-gradient(155deg, #10131a 0%, #161b26 52%, #0e1118 100%);
+      color: #f1f3f5;
+    }
+
+    body::before {
+      opacity: 0.14;
+      background-image:
+        linear-gradient(rgba(255, 255, 255, 0.08) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255, 255, 255, 0.08) 1px, transparent 1px);
+      background-size: 38px 38px;
+      background-position: center center;
+    }
+
+    .menu-page {
+      position: relative;
+      z-index: 1;
+      min-height: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 44px 20px;
+      gap: 36px;
+    }
+
+    .menu-header {
+      text-align: center;
+    }
+
+    .menu-mark {
+      display: inline-grid;
+      grid-template-columns: repeat(2, 10px);
+      gap: 5px;
+      padding: 10px;
+      border-radius: 14px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      margin-bottom: 14px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+    }
+
+    .menu-mark span {
+      width: 10px;
+      height: 10px;
+      border-radius: 3px;
+    }
+
+    .menu-mark span:nth-child(1) { background: #748ffc; }
+    .menu-mark span:nth-child(2) { background: #38d9a9; }
+    .menu-mark span:nth-child(3) { background: #ffd43b; }
+    .menu-mark span:nth-child(4) { background: #ff8787; border-radius: 50%; }
+
+    .menu-header h1 {
+      margin: 0;
+      font-size: clamp(32px, 5vw, 48px);
+      font-weight: 800;
+      letter-spacing: 0.12em;
+      color: #f8f9fa;
+      text-shadow: 0 4px 22px rgba(0, 0, 0, 0.45);
+    }
+
+    .menu-header p {
+      margin: 8px 0 0;
+      font-size: 14px;
+      color: rgba(241, 243, 245, 0.62);
+      letter-spacing: 0.02em;
+    }
+
+    .games-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 250px));
+      justify-content: center;
+      gap: 20px;
+      width: 100%;
+      max-width: 900px;
+    }
+
+    .game-card {
+      position: relative;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      gap: 14px;
+      padding: 28px 22px 24px;
+      border-radius: 18px;
+      color: #f4f1ea;
+      text-decoration: none;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.38);
+      transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+    }
+
+    .game-card:hover {
+      transform: translateY(-5px);
+    }
+
+    .game-card h2 {
+      margin: 0;
+      font-size: 21px;
+      letter-spacing: 0.03em;
+    }
+
+    .game-card p {
+      margin: 0;
+      font-size: 13px;
+      line-height: 1.45;
+      color: rgba(244, 241, 234, 0.8);
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 5px 12px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+    }
+
+    /* Spider: rich emerald felt + ivory card + gold accent */
+    .card-spider {
+      background:
+        radial-gradient(circle at 50% 20%, #1d7a54 0%, #0f4c34 58%, #082b1e 100%);
+      border-color: rgba(232, 195, 107, 0.28);
+    }
+
+    .card-spider:hover {
+      border-color: #e8c36b;
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.48), 0 0 0 1px rgba(232, 195, 107, 0.45);
+    }
+
+    .card-spider h2 { color: #e8c36b; }
+
+    .card-spider .badge {
+      background: rgba(232, 195, 107, 0.18);
+      border: 1px solid rgba(232, 195, 107, 0.45);
+      color: #f3d689;
+    }
+
+    .emblem-spider {
+      width: 68px;
+      height: 88px;
+      border-radius: 10px;
+      background: #fcfbf7;
+      border: 1px solid #d5d0c4;
+      box-shadow: -8px 6px 0 -1px rgba(252, 251, 247, 0.22), 0 8px 18px rgba(0, 0, 0, 0.38);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      color: #1c2228;
+      font-size: 32px;
+      font-weight: 800;
+      transform: rotate(2deg);
+      transition: transform 0.18s ease;
+    }
+
+    .card-spider:hover .emblem-spider {
+      transform: rotate(0deg) scale(1.04);
+    }
+
+    .emblem-spider small {
+      font-size: 10px;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      opacity: 0.7;
+      margin-top: 2px;
+    }
+
+    /* Prato Fiorito: bright sunlit sky-meadow tiles */
+    .card-prato {
+      background:
+        radial-gradient(circle at 80% 10%, rgba(165, 216, 255, 0.35) 0%, transparent 48%),
+        radial-gradient(circle at 20% 8%, rgba(216, 245, 162, 0.35) 0%, transparent 46%),
+        linear-gradient(160deg, #59a896 0%, #3d9364 52%, #296d49 100%);
+      border-color: rgba(216, 245, 162, 0.42);
+    }
+
+    .card-prato:hover {
+      border-color: #d8f5a2;
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.46), 0 0 0 1px rgba(216, 245, 162, 0.52);
+    }
+
+    .card-prato h2 { color: #f4fce3; }
+
+    .card-prato .badge {
+      background: rgba(216, 245, 162, 0.22);
+      border: 1px solid rgba(216, 245, 162, 0.55);
+      color: #f4fce3;
+    }
+
+    .emblem-prato {
+      width: 84px;
+      height: 84px;
+      padding: 5px;
+      border-radius: 12px;
+      background: rgba(6, 26, 18, 0.55);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      box-shadow: 0 8px 18px rgba(0, 0, 0, 0.35);
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 3px;
+      transition: transform 0.18s ease;
+    }
+
+    .card-prato:hover .emblem-prato {
+      transform: scale(1.05);
+    }
+
+    .mini-tile {
+      border-radius: 4px;
+      display: grid;
+      place-items: center;
+      font-size: 13px;
+      font-weight: 800;
+      line-height: 1;
+    }
+
+    .mini-tile.grass {
+      background: linear-gradient(145deg, #43aa71, #2c8254);
+      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16);
+    }
+
+    .mini-tile.open {
+      background: #efeade;
+    }
+
+    .mini-tile.t1 { color: #1971c2; }
+    .mini-tile.t2 { color: #2b8a3e; }
+
+    /* 2048: warm sand/amber tiles */
+    .card-2048 {
+      background:
+        radial-gradient(circle at 50% 18%, #705338 0%, #433020 58%, #261b12 100%);
+      border-color: rgba(255, 212, 59, 0.3);
+    }
+
+    .card-2048:hover {
+      border-color: #ffd43b;
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.48), 0 0 0 1px rgba(255, 212, 59, 0.45);
+    }
+
+    .card-2048 h2 { color: #ffe066; }
+
+    .card-2048 .badge {
+      background: rgba(255, 212, 59, 0.18);
+      border: 1px solid rgba(255, 212, 59, 0.45);
+      color: #ffe066;
+    }
+
+    .emblem-2048 {
+      width: 84px;
+      height: 84px;
+      padding: 6px;
+      border-radius: 12px;
+      background: #bbada0;
+      box-shadow: 0 8px 18px rgba(0, 0, 0, 0.35);
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 5px;
+      transition: transform 0.18s ease;
+    }
+
+    .card-2048:hover .emblem-2048 { transform: scale(1.05); }
+
+    .e-tile {
+      border-radius: 5px;
+      display: grid;
+      place-items: center;
+      font-weight: 800;
+      font-size: 13px;
+    }
+
+    .e-2 { background: #eee4da; color: #776e65; }
+    .e-4 { background: #ede0c8; color: #776e65; }
+    .e-8 { background: #f2b179; color: #fff; }
+    .e-64 { background: #f65e3b; color: #fff; }
+
+    /* Sudoku: paper & ink with blue highlight */
+    .card-sudoku {
+      background:
+        radial-gradient(circle at 50% 18%, #ffffff 0%, #ece9e0 62%, #d8d3c6 100%);
+      border-color: rgba(30, 41, 59, 0.25);
+      color: #1e293b;
+    }
+
+    .card-sudoku:hover {
+      border-color: #228be6;
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.42), 0 0 0 1px rgba(34, 139, 230, 0.45);
+    }
+
+    .card-sudoku h2 { color: #0f172a; }
+    .card-sudoku p { color: #475569; }
+
+    .card-sudoku .badge {
+      background: rgba(34, 139, 230, 0.14);
+      border: 1px solid rgba(34, 139, 230, 0.42);
+      color: #1864ab;
+    }
+
+    .emblem-sudoku {
+      width: 84px;
+      height: 84px;
+      border-radius: 10px;
+      background: #1e293b;
+      border: 2.5px solid #1e293b;
+      box-shadow: 0 8px 18px rgba(15, 23, 42, 0.24);
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 1.5px;
+      overflow: hidden;
+      transition: transform 0.18s ease;
+    }
+
+    .card-sudoku:hover .emblem-sudoku { transform: scale(1.05); }
+
+    .s-cell {
+      background: #fff;
+      display: grid;
+      place-items: center;
+      font-size: 13px;
+      font-weight: 800;
+      color: #0f172a;
+    }
+
+    .s-cell.blue { background: #dbeafe; color: #1d4ed8; }
+
+    /* Memory: violet/indigo/pink cards */
+    .card-memory {
+      background:
+        radial-gradient(circle at 50% 18%, #5b3a99 0%, #311d5c 58%, #1a0f33 100%);
+      border-color: rgba(252, 194, 215, 0.3);
+    }
+
+    .card-memory:hover {
+      border-color: #fcc2d7;
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.48), 0 0 0 1px rgba(252, 194, 215, 0.45);
+    }
+
+    .card-memory h2 { color: #fcc2d7; }
+
+    .card-memory .badge {
+      background: rgba(252, 194, 215, 0.18);
+      border: 1px solid rgba(252, 194, 215, 0.45);
+      color: #ffdeeb;
+    }
+
+    .emblem-memory {
+      width: 86px;
+      height: 84px;
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 6px;
+      align-content: center;
+      transition: transform 0.18s ease;
+    }
+
+    .card-memory:hover .emblem-memory { transform: scale(1.05); }
+
+    .mem-tile {
+      height: 38px;
+      border-radius: 8px;
+      display: grid;
+      place-items: center;
+      font-size: 16px;
+      font-weight: 800;
+      box-shadow: 0 4px 10px rgba(0, 0, 0, 0.3);
+    }
+
+    .mem-tile.back {
+      background: linear-gradient(145deg, #845ef7, #5f3dc4);
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      color: rgba(255, 255, 255, 0.55);
+    }
+
+    .mem-tile.front {
+      background: #fff9fc;
+      border: 1.5px solid #fcc2d7;
+    }
+
+    /* Klondike: emerald-teal felt + ivory card */
+    .card-klondike {
+      background:
+        radial-gradient(circle at 50% 20%, #1d7d70 0%, #0f4c45 58%, #072623 100%);
+      border-color: rgba(240, 201, 109, 0.3);
+    }
+
+    .card-klondike:hover {
+      border-color: #f0c96d;
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.48), 0 0 0 1px rgba(240, 201, 109, 0.45);
+    }
+
+    .card-klondike h2 { color: #f0c96d; }
+
+    .card-klondike .badge {
+      background: rgba(240, 201, 109, 0.18);
+      border: 1px solid rgba(240, 201, 109, 0.45);
+      color: #f8de9d;
+    }
+
+    .emblem-klondike {
+      position: relative;
+      width: 78px;
+      height: 88px;
+      display: grid;
+      place-items: center;
+      transition: transform 0.18s ease;
+    }
+
+    .card-klondike:hover .emblem-klondike { transform: scale(1.05); }
+
+    .k-card {
+      position: absolute;
+      width: 54px;
+      height: 74px;
+      border-radius: 8px;
+      background: #fcfbf7;
+      border: 1px solid #d5d0c4;
+      box-shadow: 0 6px 14px rgba(0, 0, 0, 0.34);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      font-size: 24px;
+    }
+
+    .k-card.back {
+      transform: rotate(-10deg) translate(-10px, 2px);
+      background: linear-gradient(160deg, #1b3b6f, #112447);
+      border: 2px solid #f0eadc;
+    }
+
+    .k-card.front {
+      transform: rotate(7deg) translate(9px, -2px);
+      color: #c92a2a;
+    }
+
+    .k-card.front small {
+      font-size: 10px;
+      letter-spacing: 0.05em;
+      opacity: 0.72;
+    }
+
+    /* FreeCell: sapphire-navy felt + gold accent */
+    .card-freecell {
+      background:
+        radial-gradient(circle at 50% 20%, #27538a 0%, #153052 58%, #0a182b 100%);
+      border-color: rgba(243, 202, 107, 0.3);
+    }
+
+    .card-freecell:hover {
+      border-color: #f3ca6b;
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.48), 0 0 0 1px rgba(243, 202, 107, 0.45);
+    }
+
+    .card-freecell h2 { color: #f3ca6b; }
+
+    .card-freecell .badge {
+      background: rgba(243, 202, 107, 0.18);
+      border: 1px solid rgba(243, 202, 107, 0.45);
+      color: #f8de9d;
+    }
+
+    .emblem-freecell {
+      width: 86px;
+      height: 84px;
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 6px;
+      align-content: center;
+      transition: transform 0.18s ease;
+    }
+
+    .card-freecell:hover .emblem-freecell { transform: scale(1.05); }
+
+    .fc-slot {
+      height: 36px;
+      border-radius: 7px;
+      border: 1.5px dashed rgba(255, 255, 255, 0.32);
+      background: rgba(0, 0, 0, 0.22);
+      display: grid;
+      place-items: center;
+      font-size: 16px;
+      font-weight: 800;
+    }
+
+    .fc-slot.filled {
+      border-style: solid;
+      border-color: #d5d0c4;
+      background: #fcfbf7;
+      box-shadow: 0 4px 10px rgba(0, 0, 0, 0.3);
+    }
+
+    .fc-slot.red { color: #c92a2a; }
+    .fc-slot.black { color: #1c2228; }
+
+    /* Pyramid: desert bronze-terracotta felt */
+    .card-pyramid {
+      background:
+        radial-gradient(circle at 50% 20%, #8a562a 0%, #4e2f16 58%, #261508 100%);
+      border-color: rgba(255, 212, 121, 0.32);
+    }
+
+    .card-pyramid:hover {
+      border-color: #ffd479;
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.48), 0 0 0 1px rgba(255, 212, 121, 0.48);
+    }
+
+    .card-pyramid h2 { color: #ffd479; }
+
+    .card-pyramid .badge {
+      background: rgba(255, 212, 121, 0.18);
+      border: 1px solid rgba(255, 212, 121, 0.45);
+      color: #ffe8ad;
+    }
+
+    .emblem-pyramid {
+      width: 88px;
+      height: 84px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      transition: transform 0.18s ease;
+    }
+
+    .card-pyramid:hover .emblem-pyramid { transform: scale(1.05); }
+
+    .p-row {
+      display: flex;
+      gap: 4px;
+    }
+
+    .p-card {
+      width: 24px;
+      height: 28px;
+      border-radius: 5px;
+      background: #fcfbf7;
+      border: 1px solid #d5d0c4;
+      box-shadow: 0 3px 7px rgba(0, 0, 0, 0.3);
+      display: grid;
+      place-items: center;
+      font-size: 11px;
+      font-weight: 800;
+      color: #1c2228;
+    }
+
+    .p-card.red { color: #c92a2a; }
+    .p-card.gold {
+      background: linear-gradient(160deg, #ffe08a, #f0b849);
+      border-color: #fff3bf;
+      color: #3a2308;
+    }
+
+    /* Hearts: crimson velvet felt + ivory cards */
+    .card-hearts {
+      background:
+        radial-gradient(circle at 50% 20%, #7f2232 0%, #4b121d 58%, #24070c 100%);
+      border-color: rgba(241, 201, 120, 0.32);
+    }
+
+    .card-hearts:hover {
+      border-color: #f1c978;
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.48), 0 0 0 1px rgba(241, 201, 120, 0.48);
+    }
+
+    .card-hearts h2 { color: #f1c978; }
+
+    .card-hearts .badge {
+      background: rgba(241, 201, 120, 0.18);
+      border: 1px solid rgba(241, 201, 120, 0.45);
+      color: #ffe3a3;
+    }
+
+    .emblem-hearts {
+      position: relative;
+      width: 82px;
+      height: 88px;
+      display: grid;
+      place-items: center;
+      transition: transform 0.18s ease;
+    }
+
+    .card-hearts:hover .emblem-hearts { transform: scale(1.05); }
+
+    .h-card {
+      position: absolute;
+      width: 52px;
+      height: 72px;
+      border-radius: 8px;
+      background: #fcfbf7;
+      border: 1px solid #d5d0c4;
+      box-shadow: 0 6px 14px rgba(0, 0, 0, 0.36);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      font-size: 22px;
+      line-height: 1;
+    }
+
+    .h-card.spade {
+      transform: rotate(-10deg) translate(-11px, 2px);
+      color: #1c2228;
+    }
+
+    .h-card.heart {
+      transform: rotate(9deg) translate(11px, -2px);
+      color: #c92a2a;
+    }
+
+    .h-card small {
+      font-size: 10px;
+      margin-top: 2px;
+      opacity: 0.78;
+    }
+  </style>
+</head>
+<body>
+  <main class="menu-page">
+    <header class="menu-header">
+      <div class="menu-mark" aria-hidden="true">
+        <span></span><span></span><span></span><span></span>
+      </div>
+      <h1>GIOCHI</h1>
+      <p>Scegli un gioco per iniziare</p>
+    </header>
+
+    <section class="games-grid" aria-label="Elenco giochi">
+      <a class="game-card card-spider" href="giochi/spider.html">
+        <div class="emblem-spider" aria-hidden="true">
+          <span>♠</span>
+          <small>K → A</small>
+        </div>
+        <h2>Spider</h2>
+        <p>104 carte, 10 colonne. Varianti da 1, 2 o 4 semi.</p>
+        <span class="badge">Gioca</span>
+      </a>
+
+      <a class="game-card card-klondike" href="giochi/klondike.html">
+        <div class="emblem-klondike" aria-hidden="true">
+          <span class="k-card back"></span>
+          <span class="k-card front">♥<small>A → K</small></span>
+        </div>
+        <h2>Klondike</h2>
+        <p>Il solitario classico a 7 colonne. Pesca 1 o 3 carte.</p>
+        <span class="badge">Gioca</span>
+      </a>
+
+      <a class="game-card card-freecell" href="giochi/freecell.html">
+        <div class="emblem-freecell" aria-hidden="true">
+          <span class="fc-slot filled red">♦</span>
+          <span class="fc-slot"></span>
+          <span class="fc-slot"></span>
+          <span class="fc-slot filled black">♣</span>
+        </div>
+        <h2>FreeCell</h2>
+        <p>Tutte le carte scoperte, 4 celle libere e 8 colonne.</p>
+        <span class="badge">Gioca</span>
+      </a>
+
+      <a class="game-card card-pyramid" href="giochi/pyramid.html">
+        <div class="emblem-pyramid" aria-hidden="true">
+          <div class="p-row"><span class="p-card gold">K</span></div>
+          <div class="p-row"><span class="p-card red">7</span><span class="p-card">6</span></div>
+          <div class="p-row"><span class="p-card">Q</span><span class="p-card red">A</span><span class="p-card">8</span></div>
+        </div>
+        <h2>Pyramid</h2>
+        <p>Abbina le carte libere che sommano 13. I Re valgono da soli.</p>
+        <span class="badge">Gioca</span>
+      </a>
+
+      <a class="game-card card-hearts" href="giochi/hearts.html">
+        <div class="emblem-hearts" aria-hidden="true">
+          <span class="h-card spade">Q<small>♠</small></span>
+          <span class="h-card heart">♥<small>+1</small></span>
+        </div>
+        <h2>Hearts</h2>
+        <p>Evita i cuori e la Q♠ contro 3 bot. 3 livelli di difficoltà.</p>
+        <span class="badge">Gioca</span>
+      </a>
+
+      <a class="game-card card-prato" href="giochi/prato-fiorito.html">
+        <div class="emblem-prato" aria-hidden="true">
+          <span class="mini-tile open t1">1</span>
+          <span class="mini-tile open t2">2</span>
+          <span class="mini-tile grass">🚩</span>
+          <span class="mini-tile open"></span>
+          <span class="mini-tile open t1">1</span>
+          <span class="mini-tile grass"></span>
+          <span class="mini-tile grass"></span>
+          <span class="mini-tile grass">🌸</span>
+          <span class="mini-tile grass"></span>
+        </div>
+        <h2>Prato Fiorito</h2>
+        <p>Trova tutti i fiori nascosti usando gli indizi numerici.</p>
+        <span class="badge">Gioca</span>
+      </a>
+
+      <a class="game-card card-2048" href="giochi/2048.html">
+        <div class="emblem-2048" aria-hidden="true">
+          <span class="e-tile e-2">2</span>
+          <span class="e-tile e-4">4</span>
+          <span class="e-tile e-8">8</span>
+          <span class="e-tile e-64">64</span>
+        </div>
+        <h2>2048</h2>
+        <p>Unisci le tessere uguali fino a raggiungere 2048.</p>
+        <span class="badge">Gioca</span>
+      </a>
+
+      <a class="game-card card-sudoku" href="giochi/sudoku.html">
+        <div class="emblem-sudoku" aria-hidden="true">
+          <span class="s-cell">5</span>
+          <span class="s-cell"></span>
+          <span class="s-cell">3</span>
+          <span class="s-cell"></span>
+          <span class="s-cell blue">7</span>
+          <span class="s-cell"></span>
+          <span class="s-cell">9</span>
+          <span class="s-cell"></span>
+          <span class="s-cell">1</span>
+        </div>
+        <h2>Sudoku</h2>
+        <p>Completa la griglia 9×9 con note, aiuti e 3 livelli.</p>
+        <span class="badge">Gioca</span>
+      </a>
+
+      <a class="game-card card-memory" href="giochi/memory.html">
+        <div class="emblem-memory" aria-hidden="true">
+          <span class="mem-tile back">?</span>
+          <span class="mem-tile front">🦊</span>
+          <span class="mem-tile front">🦊</span>
+          <span class="mem-tile back">?</span>
+        </div>
+        <h2>Memory</h2>
+        <p>Gira le tessere e trova tutte le coppie uguali.</p>
+        <span class="badge">Gioca</span>
+      </a>
+    </section>
+  </main>
+  <script src="shared.js"></script>
+</body>
+</html>

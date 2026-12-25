@@ -1,0 +1,796 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#10131a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Giochi" />
+  <link rel="manifest" href="../manifest.json" />
+  <link rel="apple-touch-icon" href="../icons/apple-touch-icon.png" />
+  <title>Pyramid · Solitari</title>
+  <link rel="stylesheet" href="../shared.css" />
+  <style>
+    :root {
+      --felt-1: #7a4b24;
+      --felt-2: #4c2d15;
+      --felt-3: #281609;
+      --gold: #ffd479;
+      --gold-dim: rgba(255, 212, 121, 0.38);
+      --glass: rgba(34, 19, 8, 0.66);
+      --glass-border: rgba(255, 232, 190, 0.16);
+    }
+
+    .board {
+      max-width: 900px;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .pyramid-wrap {
+      position: relative;
+      flex: 1;
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 0;
+    }
+
+    .pyramid {
+      position: relative;
+      margin: 0 auto;
+    }
+
+    .pyramid .card {
+      transition: transform 0.14s ease, box-shadow 0.14s ease, filter 0.14s ease;
+    }
+
+    .card.selected {
+      box-shadow: 0 0 0 3.5px #ffd43b, 0 10px 22px rgba(255, 212, 59, 0.5) !important;
+      transform: translateY(-6px) scale(1.03);
+      z-index: 200 !important;
+    }
+
+    .card.pair-ok {
+      cursor: pointer;
+    }
+
+    .card.king-card.exposed {
+      box-shadow: 0 0 0 2px rgba(255, 212, 121, 0.65), 0 4px 12px rgba(0,0,0,0.3);
+    }
+
+    .bottom-bar {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 28px;
+      padding-bottom: max(6px, env(safe-area-inset-bottom));
+      flex-shrink: 0;
+    }
+
+    .pile-group {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .pile-label {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: rgba(255, 238, 204, 0.68);
+    }
+
+    .stock-slot {
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+
+    .stock-slot .stock-reset {
+      font-size: 28px;
+      color: var(--gold);
+      opacity: 0.8;
+    }
+
+    .stock-badge {
+      position: absolute;
+      right: -6px;
+      bottom: -6px;
+      min-width: 24px;
+      height: 24px;
+      padding: 0 6px;
+      border-radius: 999px;
+      background: #2b180b;
+      border: 1.5px solid var(--gold);
+      color: var(--gold);
+      font-size: 11px;
+      font-weight: 800;
+      display: grid;
+      place-items: center;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.45);
+      pointer-events: none;
+      z-index: 5;
+    }
+
+    .rule-pill {
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: rgba(0, 0, 0, 0.28);
+      border: 1px solid var(--gold-dim);
+      color: var(--gold);
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+    }
+
+    @media (max-width: 680px) {
+      .rule-pill { display: none; }
+      .bottom-bar { gap: 18px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header class="hud">
+      <div class="hud-left">
+        <a class="btn" href="../index.html" title="Torna al menu">← Menu</a>
+        <div class="brand">
+          <span class="brand-icon">▲</span>
+          <span class="brand-text">PYRAMID</span>
+        </div>
+        <div class="mode-switch" role="group" aria-label="Giri del mazzo">
+          <button class="mode-btn" data-cycles="1">1 giro</button>
+          <button class="mode-btn" data-cycles="3">3 giri</button>
+          <button class="mode-btn" data-cycles="0">∞</button>
+        </div>
+      </div>
+
+      <div class="hud-center">
+        <div class="stat">
+          <span class="stat-label">Piramide</span>
+          <span class="stat-value" id="leftVal">28</span>
+        </div>
+        <div class="stat">
+          <span class="stat-label">Punti</span>
+          <span class="stat-value" id="scoreVal">0</span>
+        </div>
+        <div class="stat">
+          <span class="stat-label">Tempo</span>
+          <span class="stat-value" id="timeVal">00:00</span>
+        </div>
+        <div class="stat">
+          <span class="stat-label">Record</span>
+          <span class="stat-value" id="bestVal">—</span>
+        </div>
+      </div>
+
+      <div class="hud-right">
+        <button class="btn" id="undoBtn" title="Annulla ultima mossa (Z)">↶ Annulla</button>
+        <button class="btn" id="hintBtn" title="Suggerisci una coppia (H)">💡 Aiuto</button>
+        <button class="btn btn-primary" id="newBtn" title="Nuova partita (N)">↻ Nuova</button>
+        <button class="btn btn-icon" id="soundBtn" title="Audio on/off">🔊</button>
+      </div>
+    </header>
+
+    <main class="table-wrap">
+      <div class="board" id="board">
+        <div class="pyramid-wrap" id="pyramidWrap">
+          <div class="pyramid" id="pyramid"></div>
+        </div>
+
+        <div class="bottom-bar">
+          <div class="pile-group">
+            <div class="slot stock-slot" id="stockSlot" title="Pesca o ricicla mazzo"></div>
+            <span class="pile-label" id="stockLabel">Mazzo</span>
+          </div>
+          <div class="rule-pill">Somma = 13 · K = 13</div>
+          <div class="pile-group">
+            <div class="slot" id="wasteSlot"></div>
+            <span class="pile-label">Scarti</span>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <div class="toast" id="toast"></div>
+  <canvas id="confettiCanvas"></canvas>
+
+  <div class="modal-backdrop" id="victoryModal">
+    <div class="modal">
+      <div class="modal-crown">👑</div>
+      <h2>Vittoria!</h2>
+      <p id="victorySub">Piramide svuotata!</p>
+      <div class="modal-stats">
+        <div class="modal-stat">
+          <strong id="vScore">0</strong>
+          <span>Punti</span>
+        </div>
+        <div class="modal-stat">
+          <strong id="vMoves">0</strong>
+          <span>Mosse</span>
+        </div>
+        <div class="modal-stat">
+          <strong id="vTime">00:00</strong>
+          <span>Tempo</span>
+        </div>
+      </div>
+      <div class="modal-actions">
+        <a class="btn" href="../index.html">← Menu</a>
+        <button class="btn btn-primary" id="playAgainBtn">↻ Gioca ancora</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="../shared.js"></script>
+  <script>
+    (() => {
+      const {
+        shuffle,
+        formatTime,
+        loadJson,
+        saveJson,
+        createSfx,
+        createCardElement,
+        showToast,
+        startConfetti,
+        stopConfetti,
+        resizeConfetti,
+      } = window.Solitari;
+
+      const STORE_KEY = "solitari_pyramid_v1";
+      const SUITS = ["spades", "hearts", "diamonds", "clubs"];
+
+      const state = {
+        maxCycles: 3, // 0 = infinite
+        cyclesUsed: 0,
+        pyramid: [], // 7 rows of cards or null
+        stock: [],
+        waste: [],
+        selected: null, // { type: 'pyramid', r, c } | { type: 'waste' } | null
+        score: 0,
+        moves: 0,
+        elapsed: 0,
+        started: false,
+        won: false,
+        history: [],
+        sound: true,
+        bestScores: { 1: null, 3: null, 0: null },
+      };
+
+      const sfx = createSfx(() => state.sound);
+      let timerId = null;
+      let hintTimer = null;
+
+      const els = {
+        pyramidWrap: document.getElementById("pyramidWrap"),
+        pyramid: document.getElementById("pyramid"),
+        stockSlot: document.getElementById("stockSlot"),
+        stockLabel: document.getElementById("stockLabel"),
+        wasteSlot: document.getElementById("wasteSlot"),
+        leftVal: document.getElementById("leftVal"),
+        scoreVal: document.getElementById("scoreVal"),
+        timeVal: document.getElementById("timeVal"),
+        bestVal: document.getElementById("bestVal"),
+        undoBtn: document.getElementById("undoBtn"),
+        hintBtn: document.getElementById("hintBtn"),
+        newBtn: document.getElementById("newBtn"),
+        soundBtn: document.getElementById("soundBtn"),
+        toast: document.getElementById("toast"),
+        victoryModal: document.getElementById("victoryModal"),
+        victorySub: document.getElementById("victorySub"),
+        vScore: document.getElementById("vScore"),
+        vMoves: document.getElementById("vMoves"),
+        vTime: document.getElementById("vTime"),
+        playAgainBtn: document.getElementById("playAgainBtn"),
+        confettiCanvas: document.getElementById("confettiCanvas"),
+      };
+
+      function loadPrefs() {
+        const data = loadJson(STORE_KEY, null);
+        if (!data) return;
+        if ([0, 1, 3].includes(data.maxCycles)) state.maxCycles = data.maxCycles;
+        if (typeof data.sound === "boolean") state.sound = data.sound;
+        if (data.bestScores && typeof data.bestScores === "object") {
+          for (const k of [0, 1, 3]) {
+            if (typeof data.bestScores[k] === "number") state.bestScores[k] = data.bestScores[k];
+          }
+        }
+      }
+
+      function savePrefs() {
+        saveJson(STORE_KEY, {
+          maxCycles: state.maxCycles,
+          sound: state.sound,
+          bestScores: state.bestScores,
+        });
+      }
+
+      function toast(msg) {
+        showToast(els.toast, msg);
+      }
+
+      function buildDeck() {
+        const deck = [];
+        let id = 1;
+        for (const suit of SUITS) {
+          for (let rank = 1; rank <= 13; rank++) {
+            deck.push({ id: id++, suit, rank, faceUp: true });
+          }
+        }
+        return shuffle(deck);
+      }
+
+      function cloneSnapshot() {
+        return {
+          pyramid: state.pyramid.map(row => row.map(c => c ? { ...c } : null)),
+          stock: state.stock.map(c => ({ ...c })),
+          waste: state.waste.map(c => ({ ...c })),
+          cyclesUsed: state.cyclesUsed,
+          score: state.score,
+          moves: state.moves,
+        };
+      }
+
+      function pushHistory() {
+        state.history.push(cloneSnapshot());
+        if (state.history.length > 250) state.history.shift();
+      }
+
+      function startTimer() {
+        if (state.started || state.won) return;
+        state.started = true;
+        clearInterval(timerId);
+        timerId = setInterval(() => {
+          state.elapsed++;
+          els.timeVal.textContent = formatTime(state.elapsed);
+        }, 1000);
+      }
+
+      function stopTimer() {
+        clearInterval(timerId);
+        timerId = null;
+      }
+
+      function newGame(maxCycles = state.maxCycles) {
+        stopTimer();
+        stopConfetti(els.confettiCanvas);
+        clearHints();
+        els.victoryModal.classList.remove("open");
+
+        state.maxCycles = maxCycles;
+        state.cyclesUsed = 0;
+        state.selected = null;
+        state.score = 0;
+        state.moves = 0;
+        state.elapsed = 0;
+        state.started = false;
+        state.won = false;
+        state.history = [];
+
+        const deck = buildDeck();
+        let idx = 0;
+        state.pyramid = [];
+        for (let r = 0; r < 7; r++) {
+          const row = [];
+          for (let c = 0; c <= r; c++) {
+            row.push(deck[idx++]);
+          }
+          state.pyramid.push(row);
+        }
+        state.stock = deck.slice(idx);
+        state.waste = [];
+
+        savePrefs();
+        updateModeButtons();
+        render();
+        sfx.deal();
+      }
+
+      function updateModeButtons() {
+        document.querySelectorAll(".mode-btn").forEach(btn => {
+          btn.classList.toggle("active", Number(btn.dataset.cycles) === state.maxCycles);
+        });
+      }
+
+      function isExposed(r, c) {
+        if (!state.pyramid[r] || !state.pyramid[r][c]) return false;
+        if (r === 6) return true;
+        return state.pyramid[r + 1][c] === null && state.pyramid[r + 1][c + 1] === null;
+      }
+
+      function getCardAt(sel) {
+        if (!sel) return null;
+        if (sel.type === "waste") return state.waste.length > 0 ? state.waste[state.waste.length - 1] : null;
+        if (sel.type === "pyramid") return state.pyramid[sel.r]?.[sel.c] || null;
+        return null;
+      }
+
+      function sameSelection(a, b) {
+        if (!a || !b || a.type !== b.type) return false;
+        if (a.type === "waste") return true;
+        return a.r === b.r && a.c === b.c;
+      }
+
+      function remainingCount() {
+        let n = 0;
+        for (const row of state.pyramid) {
+          for (const c of row) if (c !== null) n++;
+        }
+        return n;
+      }
+
+      function removeSelection(sel) {
+        if (sel.type === "waste") {
+          state.waste.pop();
+        } else if (sel.type === "pyramid") {
+          state.pyramid[sel.r][sel.c] = null;
+        }
+      }
+
+      function checkVictory() {
+        if (remainingCount() === 0) {
+          state.won = true;
+          stopTimer();
+          // Bonus for leftover stock/waste
+          const bonus = (state.stock.length + state.waste.length) * 10;
+          state.score += bonus;
+          const prevBest = state.bestScores[state.maxCycles];
+          let isNewBest = false;
+          if (prevBest === null || state.score > prevBest) {
+            state.bestScores[state.maxCycles] = state.score;
+            isNewBest = true;
+            savePrefs();
+          }
+          els.vScore.textContent = state.score;
+          els.vMoves.textContent = state.moves;
+          els.vTime.textContent = formatTime(state.elapsed);
+          els.victorySub.textContent = isNewBest
+            ? `Nuovo record! (+${bonus} bonus mazzo)`
+            : `Piramide svuotata! (+${bonus} bonus mazzo)`;
+          els.victoryModal.classList.add("open");
+          sfx.win();
+          startConfetti(els.confettiCanvas);
+          render();
+          return true;
+        }
+        return false;
+      }
+
+      function onCardTap(sel) {
+        if (state.won) return;
+        const card = getCardAt(sel);
+        if (!card) return;
+        if (sel.type === "pyramid" && !isExposed(sel.r, sel.c)) {
+          sfx.error();
+          toast("Carta bloccata dalle carte sottostanti.");
+          return;
+        }
+
+        clearHints();
+
+        // King (13) removes immediately
+        if (card.rank === 13) {
+          startTimer();
+          pushHistory();
+          removeSelection(sel);
+          state.selected = null;
+          state.score += 50;
+          state.moves++;
+          sfx.complete();
+          if (!checkVictory()) render();
+          return;
+        }
+
+        // First selection
+        if (!state.selected) {
+          state.selected = sel;
+          sfx.move();
+          render();
+          return;
+        }
+
+        // Deselect if tapping same card
+        if (sameSelection(state.selected, sel)) {
+          state.selected = null;
+          render();
+          return;
+        }
+
+        // Check sum === 13
+        const firstCard = getCardAt(state.selected);
+        if (firstCard && firstCard.rank + card.rank === 13) {
+          startTimer();
+          pushHistory();
+          removeSelection(state.selected);
+          removeSelection(sel);
+          state.selected = null;
+          state.score += 100;
+          state.moves++;
+          sfx.complete();
+          if (!checkVictory()) render();
+          return;
+        }
+
+        // Switch selection
+        state.selected = sel;
+        sfx.error();
+        toast(`${firstCard.rank} + ${card.rank} ≠ 13`);
+        render();
+      }
+
+      function canRecycle() {
+        if (state.stock.length > 0 || state.waste.length === 0) return false;
+        if (state.maxCycles === 0) return true;
+        return state.cyclesUsed < state.maxCycles - 1;
+      }
+
+      function drawFromStock() {
+        if (state.won) return;
+        clearHints();
+        state.selected = null;
+
+        if (state.stock.length > 0) {
+          startTimer();
+          pushHistory();
+          const card = state.stock.pop();
+          state.waste.push(card);
+          state.moves++;
+          sfx.move();
+          render();
+        } else if (canRecycle()) {
+          startTimer();
+          pushHistory();
+          state.cyclesUsed++;
+          while (state.waste.length > 0) {
+            state.stock.push(state.waste.pop());
+          }
+          state.moves++;
+          sfx.deal();
+          render();
+        } else {
+          sfx.error();
+          toast("Giri del mazzo terminati.");
+        }
+      }
+
+      function undo() {
+        if (state.history.length === 0 || state.won) return;
+        clearHints();
+        const snap = state.history.pop();
+        state.pyramid = snap.pyramid;
+        state.stock = snap.stock;
+        state.waste = snap.waste;
+        state.cyclesUsed = snap.cyclesUsed;
+        state.score = snap.score;
+        state.moves = snap.moves + 1;
+        state.selected = null;
+        sfx.move();
+        render();
+      }
+
+      function clearHints() {
+        clearTimeout(hintTimer);
+        document.querySelectorAll(".hint-source, .hint-target").forEach(el => {
+          el.classList.remove("hint-source", "hint-target");
+        });
+      }
+
+      function getExposedCards() {
+        const list = [];
+        for (let r = 0; r < 7; r++) {
+          for (let c = 0; c <= r; c++) {
+            if (isExposed(r, c)) list.push({ sel: { type: "pyramid", r, c }, card: state.pyramid[r][c] });
+          }
+        }
+        if (state.waste.length > 0) {
+          list.push({ sel: { type: "waste" }, card: state.waste[state.waste.length - 1] });
+        }
+        return list;
+      }
+
+      function getCardEl(sel) {
+        if (sel.type === "waste") return els.wasteSlot.querySelector(".card");
+        return els.pyramid.querySelector(`.card[data-r="${sel.r}"][data-c="${sel.c}"]`);
+      }
+
+      function showHint() {
+        if (state.won) return;
+        clearHints();
+        const exposed = getExposedCards();
+
+        // 1. Any King
+        const king = exposed.find(x => x.card.rank === 13);
+        if (king) {
+          getCardEl(king.sel)?.classList.add("hint-source");
+          hintTimer = setTimeout(clearHints, 2200);
+          return;
+        }
+
+        // 2. Any pair summing to 13 (prefer pyramid-pyramid)
+        for (let i = 0; i < exposed.length; i++) {
+          for (let j = i + 1; j < exposed.length; j++) {
+            if (exposed[i].card.rank + exposed[j].card.rank === 13) {
+              getCardEl(exposed[i].sel)?.classList.add("hint-source");
+              getCardEl(exposed[j].sel)?.classList.add("hint-target");
+              hintTimer = setTimeout(clearHints, 2200);
+              return;
+            }
+          }
+        }
+
+        if (state.stock.length > 0 || canRecycle()) {
+          els.stockSlot.classList.add("hint-target");
+          toast("Nessuna coppia visibile: pesca dal mazzo.");
+          hintTimer = setTimeout(clearHints, 2200);
+        } else {
+          toast("Nessuna mossa possibile. Prova a riavviare o annullare.");
+        }
+      }
+
+      function updatePyramidSizes() {
+        const wrapW = Math.max(280, Math.min(window.innerWidth - 28, 900));
+        const wrapH = Math.max(240, els.pyramidWrap.clientHeight || (window.innerHeight - 240));
+        const colGap = wrapW < 600 ? 4 : 8;
+        const cardWByW = Math.floor((wrapW - colGap * 6) / 7);
+        const cardWByH = Math.floor(wrapH / (1.38 + 6 * 0.48));
+        const cardW = Math.max(40, Math.min(104, cardWByW, cardWByH));
+        const cardH = Math.round(cardW * 1.38);
+        const rowStep = Math.round(cardH * 0.40);
+
+        document.documentElement.style.setProperty("--card-w", `${cardW}px`);
+        document.documentElement.style.setProperty("--card-h", `${cardH}px`);
+        document.documentElement.style.setProperty("--gap", `${colGap}px`);
+
+        const totalW = 7 * cardW + 6 * colGap;
+        const totalH = cardH + 6 * rowStep;
+        return { cardW, cardH, colGap, rowStep, totalW, totalH };
+      }
+
+      function render() {
+        const { cardW, colGap, rowStep, totalW, totalH } = updatePyramidSizes();
+
+        els.leftVal.textContent = remainingCount();
+        els.scoreVal.textContent = state.score;
+        els.timeVal.textContent = formatTime(state.elapsed);
+        const best = state.bestScores[state.maxCycles];
+        els.bestVal.textContent = best === null ? "—" : best;
+        els.undoBtn.disabled = state.history.length === 0 || state.won;
+        els.soundBtn.textContent = state.sound ? "🔊" : "🔇";
+
+        // Pyramid
+        els.pyramid.style.width = `${totalW}px`;
+        els.pyramid.style.height = `${totalH}px`;
+        els.pyramid.innerHTML = "";
+
+        for (let r = 0; r < 7; r++) {
+          const rowCards = r + 1;
+          const rowW = rowCards * cardW + (rowCards - 1) * colGap;
+          const startX = (totalW - rowW) / 2;
+          const y = r * rowStep;
+
+          for (let c = 0; c <= r; c++) {
+            const card = state.pyramid[r][c];
+            if (!card) continue;
+            const exposed = isExposed(r, c);
+            const sel = { type: "pyramid", r, c };
+            const isSelected = sameSelection(state.selected, sel);
+
+            const el = createCardElement(card, { movable: exposed, locked: !exposed });
+            el.style.left = `${startX + c * (cardW + colGap)}px`;
+            el.style.top = `${y}px`;
+            el.style.zIndex = (r + 1) * 10 + c;
+            el.dataset.r = r;
+            el.dataset.c = c;
+            if (exposed) {
+              el.classList.add("pair-ok", "exposed");
+              if (card.rank === 13) el.classList.add("king-card");
+              el.style.cursor = "pointer";
+            }
+            if (isSelected) el.classList.add("selected");
+
+            el.addEventListener("pointerdown", e => {
+              if (e.pointerType === "mouse" && e.button !== 0) return;
+              e.preventDefault();
+              onCardTap(sel);
+            });
+            els.pyramid.appendChild(el);
+          }
+        }
+
+        // Stock
+        els.stockSlot.innerHTML = "";
+        els.stockSlot.classList.toggle("filled", state.stock.length > 0);
+        if (state.stock.length > 0) {
+          const back = document.createElement("div");
+          back.className = "card face-down";
+          back.style.position = "relative";
+          els.stockSlot.appendChild(back);
+          const badge = document.createElement("div");
+          badge.className = "stock-badge";
+          badge.textContent = state.stock.length;
+          els.stockSlot.appendChild(badge);
+        } else if (canRecycle()) {
+          const reset = document.createElement("span");
+          reset.className = "stock-reset";
+          reset.textContent = "↻";
+          els.stockSlot.appendChild(reset);
+        } else {
+          els.stockSlot.textContent = "×";
+        }
+
+        if (state.maxCycles === 0) {
+          els.stockLabel.textContent = `Mazzo (∞)`;
+        } else {
+          const left = Math.max(0, state.maxCycles - 1 - state.cyclesUsed);
+          els.stockLabel.textContent = `Mazzo (+${left} giri)`;
+        }
+
+        // Waste
+        els.wasteSlot.innerHTML = "";
+        els.wasteSlot.classList.toggle("filled", state.waste.length > 0);
+        if (state.waste.length > 0) {
+          const top = state.waste[state.waste.length - 1];
+          const sel = { type: "waste" };
+          const el = createCardElement(top, { movable: true });
+          el.style.position = "relative";
+          el.style.cursor = "pointer";
+          el.classList.add("pair-ok");
+          if (top.rank === 13) el.classList.add("king-card", "exposed");
+          if (sameSelection(state.selected, sel)) el.classList.add("selected");
+          el.addEventListener("pointerdown", e => {
+            if (e.pointerType === "mouse" && e.button !== 0) return;
+            e.preventDefault();
+            onCardTap(sel);
+          });
+          els.wasteSlot.appendChild(el);
+        }
+      }
+
+      document.querySelectorAll(".mode-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const c = Number(btn.dataset.cycles);
+          if (c === state.maxCycles && state.moves === 0) return;
+          newGame(c);
+        });
+      });
+
+      els.stockSlot.addEventListener("click", drawFromStock);
+      els.undoBtn.addEventListener("click", undo);
+      els.hintBtn.addEventListener("click", showHint);
+      els.newBtn.addEventListener("click", () => newGame(state.maxCycles));
+      els.playAgainBtn.addEventListener("click", () => newGame(state.maxCycles));
+      els.soundBtn.addEventListener("click", () => {
+        state.sound = !state.sound;
+        savePrefs();
+        els.soundBtn.textContent = state.sound ? "🔊" : "🔇";
+        if (state.sound) sfx.move();
+      });
+
+      window.addEventListener("keydown", e => {
+        if (e.key === "z" || e.key === "Z") undo();
+        else if (e.key === "h" || e.key === "H") showHint();
+        else if (e.key === "n" || e.key === "N") newGame(state.maxCycles);
+        else if (e.key === "Escape") {
+          state.selected = null;
+          render();
+        }
+      });
+
+      window.addEventListener("resize", () => {
+        render();
+        resizeConfetti(els.confettiCanvas);
+      });
+
+      loadPrefs();
+      newGame(state.maxCycles);
+    })();
+  </script>
+</body>
+</html>

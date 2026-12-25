@@ -1,0 +1,790 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#10131a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Giochi" />
+  <link rel="manifest" href="../manifest.json" />
+  <link rel="apple-touch-icon" href="../icons/apple-touch-icon.png" />
+  <title>Prato Fiorito · Solitari</title>
+  <link rel="stylesheet" href="../shared.css" />
+  <style>
+    :root {
+      --cell-size: 34px;
+      --gold: #8ce99a;
+      --gold-dim: rgba(140, 233, 154, 0.42);
+      --glass: rgba(16, 48, 30, 0.62);
+      --glass-border: rgba(211, 249, 216, 0.2);
+    }
+
+    body {
+      background:
+        radial-gradient(ellipse at 22% 8%, rgba(216, 245, 162, 0.34) 0%, transparent 46%),
+        radial-gradient(ellipse at 82% 14%, rgba(116, 192, 252, 0.28) 0%, transparent 44%),
+        radial-gradient(ellipse at 50% 95%, rgba(64, 192, 87, 0.22) 0%, transparent 50%),
+        linear-gradient(165deg, #4f9e8c 0%, #3a8c62 46%, #266946 100%);
+    }
+
+    body::before {
+      opacity: 0.08;
+      background-image:
+        radial-gradient(rgba(255, 255, 255, 0.7) 1px, transparent 1px),
+        radial-gradient(rgba(20, 60, 35, 0.6) 1px, transparent 1px);
+      background-size: 22px 22px;
+      background-position: 0 0, 11px 11px;
+    }
+
+    .brand {
+      color: #e9fac8;
+      text-shadow: 0 1px 6px rgba(0, 0, 0, 0.28);
+    }
+
+    .brand-icon {
+      background: linear-gradient(145deg, #d3f9d8, #8ce99a);
+      border-color: rgba(255, 255, 255, 0.5);
+      color: #1b4332;
+    }
+
+    .mode-btn.active {
+      background: #b2f2bb;
+      color: #143624;
+    }
+
+    .btn-primary {
+      background: linear-gradient(180deg, #c0eb75, #82c91e);
+      color: #1a2e05;
+      border-color: rgba(255, 255, 255, 0.5);
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background: linear-gradient(180deg, #d8f5a2, #94d82d);
+    }
+
+    .stat {
+      background: rgba(10, 32, 20, 0.28);
+      border-color: rgba(255, 255, 255, 0.12);
+    }
+
+    .modal {
+      background: linear-gradient(180deg, #2b6e44, #19452b);
+      border-color: rgba(178, 242, 187, 0.45);
+    }
+
+    .modal h2 {
+      color: #d8f5a2;
+    }
+
+    .board-wrap {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      width: 100%;
+      min-height: 0;
+      overflow: auto;
+      padding: 6px;
+    }
+
+    .field-frame {
+      padding: 12px;
+      border-radius: 16px;
+      background: rgba(18, 52, 32, 0.56);
+      border: 1.5px solid rgba(211, 249, 216, 0.28);
+      box-shadow: 0 16px 40px rgba(8, 30, 16, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+      backdrop-filter: blur(8px);
+      max-width: 100%;
+    }
+
+    .grid {
+      display: grid;
+      gap: 2px;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    .cell {
+      width: var(--cell-size);
+      height: var(--cell-size);
+      border: none;
+      padding: 0;
+      border-radius: 5px;
+      display: grid;
+      place-items: center;
+      font-family: inherit;
+      font-weight: 800;
+      font-size: calc(var(--cell-size) * 0.56);
+      line-height: 1;
+      cursor: pointer;
+      touch-action: manipulation;
+      -webkit-touch-callout: none;
+      transition: transform 0.08s ease, background 0.12s ease, box-shadow 0.12s ease;
+    }
+
+    .cell.covered {
+      background: linear-gradient(145deg, #40a46d, #2c8254);
+      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16);
+    }
+
+    .cell.covered:nth-child(even) {
+      background: linear-gradient(145deg, #3a9965, #27774c);
+    }
+
+    .cell.covered:hover {
+      background: linear-gradient(145deg, #51b77f, #369361);
+      box-shadow: inset 0 0 0 1.5px rgba(232, 245, 162, 0.72);
+    }
+
+    .cell.covered:active {
+      transform: scale(0.94);
+    }
+
+    .cell.flagged {
+      background: linear-gradient(145deg, #3f8f63, #296244);
+    }
+
+    .cell.revealed {
+      background: #efeade;
+      color: #1c2228;
+      box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.12);
+      cursor: default;
+    }
+
+    .cell.revealed.alt {
+      background: #e7e1d3;
+    }
+
+    .cell.revealed.has-num {
+      cursor: pointer;
+    }
+
+    .cell.exploded {
+      background: #d94848;
+      color: #fff;
+      box-shadow: 0 0 0 2px rgba(255, 180, 180, 0.7);
+    }
+
+    .cell.wrong-flag {
+      background: #f3d6d6;
+      color: #c92a2a;
+    }
+
+    .cell.won-flower {
+      background: #d7f3dc;
+    }
+
+    .n1 { color: #1971c2; }
+    .n2 { color: #2b8a3e; }
+    .n3 { color: #c92a2a; }
+    .n4 { color: #183673; }
+    .n5 { color: #862e2e; }
+    .n6 { color: #0b7285; }
+    .n7 { color: #212529; }
+    .n8 { color: #495057; }
+
+    .btn-flag.active {
+      background: rgba(232, 195, 107, 0.24);
+      border-color: var(--gold);
+      color: var(--gold);
+    }
+
+    .hint-bar {
+      font-size: 12px;
+      color: rgba(244, 241, 234, 0.62);
+      text-align: center;
+    }
+
+    .status-banner {
+      display: none;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 16px;
+      border-radius: 999px;
+      background: rgba(201, 42, 42, 0.22);
+      border: 1px solid rgba(255, 107, 107, 0.45);
+      color: #ffe3e3;
+      font-size: 13px;
+      font-weight: 600;
+    }
+
+    .status-banner.show {
+      display: inline-flex;
+    }
+
+    .modal-stats.two {
+      grid-template-columns: repeat(2, 1fr);
+    }
+
+    @media (max-width: 720px) {
+      .hint-bar { font-size: 11px; }
+      .field-frame { padding: 8px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header class="hud">
+      <div class="hud-left">
+        <a class="btn" href="../index.html" title="Torna al menu">← Menu</a>
+        <div class="brand">
+          <span class="brand-icon">🌸</span>
+          <span class="brand-text">PRATO FIORITO</span>
+        </div>
+        <div class="mode-switch" role="group" aria-label="Difficoltà">
+          <button class="mode-btn" data-diff="easy">Facile</button>
+          <button class="mode-btn" data-diff="medium">Medio</button>
+          <button class="mode-btn" data-diff="hard">Difficile</button>
+        </div>
+      </div>
+
+      <div class="hud-center">
+        <div class="stat">
+          <span class="stat-label">Fiori</span>
+          <span class="stat-value" id="flowersVal">10</span>
+        </div>
+        <div class="stat">
+          <span class="stat-label">Tempo</span>
+          <span class="stat-value" id="timeVal">00:00</span>
+        </div>
+        <div class="stat">
+          <span class="stat-label">Record</span>
+          <span class="stat-value" id="bestVal">—</span>
+        </div>
+      </div>
+
+      <div class="hud-right">
+        <button class="btn btn-flag" id="flagModeBtn" title="Attiva modalità bandiera (F)">🚩 Bandiera</button>
+        <button class="btn btn-primary" id="newBtn" title="Nuova partita (N)">↻ Nuova</button>
+        <button class="btn btn-icon" id="soundBtn" title="Audio on/off">🔊</button>
+      </div>
+    </header>
+
+    <main class="table-wrap">
+      <div class="board-wrap" id="boardWrap">
+        <div class="status-banner" id="lostBanner">
+          <span>💥 Hai calpestato un fiore!</span>
+          <button class="btn btn-primary" id="retryBtn">↻ Riprova</button>
+        </div>
+        <div class="field-frame">
+          <div class="grid" id="grid" role="grid" aria-label="Campo Prato Fiorito"></div>
+        </div>
+        <div class="hint-bar">Tap/click: scopri · Tieni premuto / click destro / F: bandiera · Click su un numero: scopri adiacenti</div>
+      </div>
+    </main>
+  </div>
+
+  <div class="toast" id="toast"></div>
+  <canvas id="confettiCanvas"></canvas>
+
+  <div class="modal-backdrop" id="victoryModal">
+    <div class="modal">
+      <div class="modal-crown">🌼</div>
+      <h2>Vittoria!</h2>
+      <p id="victorySub">Prato completamente ripulito.</p>
+      <div class="modal-stats two">
+        <div class="modal-stat">
+          <strong id="vTime">00:00</strong>
+          <span>Tempo</span>
+        </div>
+        <div class="modal-stat">
+          <strong id="vBest">—</strong>
+          <span>Record</span>
+        </div>
+      </div>
+      <div class="modal-actions">
+        <a class="btn" href="../index.html">← Menu</a>
+        <button class="btn btn-primary" id="playAgainBtn">↻ Gioca ancora</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="../shared.js"></script>
+  <script>
+    (() => {
+      const {
+        formatTime,
+        loadJson,
+        saveJson,
+        createSfx,
+        showToast,
+        startConfetti,
+        stopConfetti,
+        resizeConfetti,
+      } = window.Solitari;
+
+      const DIFFS = {
+        easy:   { label: "Facile",    cols: 9,  rows: 9,  flowers: 10 },
+        medium: { label: "Medio",     cols: 16, rows: 16, flowers: 40 },
+        hard:   { label: "Difficile", cols: 30, rows: 16, flowers: 99 },
+      };
+
+      const STORAGE_KEY = "solitari_prato_fiorito_v1";
+      const prefs = loadJson(STORAGE_KEY, {
+        diff: "easy",
+        sound: true,
+        best: { easy: null, medium: null, hard: null },
+      });
+
+      const gridEl = document.getElementById("grid");
+      const boardWrap = document.getElementById("boardWrap");
+      const flowersVal = document.getElementById("flowersVal");
+      const timeVal = document.getElementById("timeVal");
+      const bestVal = document.getElementById("bestVal");
+      const flagModeBtn = document.getElementById("flagModeBtn");
+      const newBtn = document.getElementById("newBtn");
+      const retryBtn = document.getElementById("retryBtn");
+      const soundBtn = document.getElementById("soundBtn");
+      const lostBanner = document.getElementById("lostBanner");
+      const toastEl = document.getElementById("toast");
+      const confettiCanvas = document.getElementById("confettiCanvas");
+      const victoryModal = document.getElementById("victoryModal");
+      const victorySub = document.getElementById("victorySub");
+      const vTime = document.getElementById("vTime");
+      const vBest = document.getElementById("vBest");
+      const playAgainBtn = document.getElementById("playAgainBtn");
+      const modeBtns = Array.from(document.querySelectorAll(".mode-btn"));
+
+      const sfx = createSfx(() => prefs.sound);
+
+      let diffKey = DIFFS[prefs.diff] ? prefs.diff : "easy";
+      let cols = 9;
+      let rows = 9;
+      let totalFlowers = 10;
+      let board = [];
+      let cellEls = [];
+      let firstMove = true;
+      let gameOver = false;
+      let won = false;
+      let flagMode = false;
+      let flaggedCount = 0;
+      let revealedCount = 0;
+      let elapsed = 0;
+      let timerId = null;
+
+      function savePrefs() {
+        saveJson(STORAGE_KEY, prefs);
+      }
+
+      function idx(r, c) {
+        return r * cols + c;
+      }
+
+      function inBounds(r, c) {
+        return r >= 0 && r < rows && c >= 0 && c < cols;
+      }
+
+      function neighbors(r, c) {
+        const list = [];
+        for (let dr = -1; dr <= 1; dr++) {
+          for (let dc = -1; dc <= 1; dc++) {
+            if (dr === 0 && dc === 0) continue;
+            const nr = r + dr;
+            const nc = c + dc;
+            if (inBounds(nr, nc)) list.push([nr, nc]);
+          }
+        }
+        return list;
+      }
+
+      function updateCellSize() {
+        const hudH = document.querySelector(".hud").offsetHeight || 58;
+        const availW = Math.max(260, window.innerWidth - 76);
+        const availH = Math.max(220, window.innerHeight - hudH - 128);
+        const byW = Math.floor((availW - (cols - 1) * 2) / cols);
+        const byH = Math.floor((availH - (rows - 1) * 2) / rows);
+        const size = Math.max(22, Math.min(44, byW, byH));
+        document.documentElement.style.setProperty("--cell-size", `${size}px`);
+      }
+
+      function stopTimer() {
+        if (timerId) {
+          clearInterval(timerId);
+          timerId = null;
+        }
+      }
+
+      function startTimer() {
+        if (timerId) return;
+        timerId = setInterval(() => {
+          elapsed += 1;
+          timeVal.textContent = formatTime(elapsed);
+        }, 1000);
+      }
+
+      function updateHud() {
+        flowersVal.textContent = totalFlowers - flaggedCount;
+        timeVal.textContent = formatTime(elapsed);
+        const best = prefs.best[diffKey];
+        bestVal.textContent = best != null ? formatTime(best) : "—";
+        soundBtn.textContent = prefs.sound ? "🔊" : "🔇";
+        flagModeBtn.classList.toggle("active", flagMode);
+        modeBtns.forEach((b) => b.classList.toggle("active", b.dataset.diff === diffKey));
+      }
+
+      function placeFlowers(safeR, safeC) {
+        const excluded = new Set([idx(safeR, safeC)]);
+        neighbors(safeR, safeC).forEach(([nr, nc]) => excluded.add(idx(nr, nc)));
+
+        const pool = [];
+        for (let i = 0; i < rows * cols; i++) {
+          if (!excluded.has(i)) pool.push(i);
+        }
+
+        // Fallback if board too small for safe zone
+        if (pool.length < totalFlowers) {
+          pool.length = 0;
+          for (let i = 0; i < rows * cols; i++) {
+            if (i !== idx(safeR, safeC)) pool.push(i);
+          }
+        }
+
+        for (let i = pool.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [pool[i], pool[j]] = [pool[j], pool[i]];
+        }
+
+        for (let i = 0; i < totalFlowers; i++) {
+          board[pool[i]].flower = true;
+        }
+
+        for (let r = 0; r < rows; r++) {
+          for (let c = 0; c < cols; c++) {
+            const cell = board[idx(r, c)];
+            if (cell.flower) continue;
+            let count = 0;
+            for (const [nr, nc] of neighbors(r, c)) {
+              if (board[idx(nr, nc)].flower) count += 1;
+            }
+            cell.adj = count;
+          }
+        }
+      }
+
+      function renderCell(r, c) {
+        const i = idx(r, c);
+        const cell = board[i];
+        const el = cellEls[i];
+        const alt = (r + c) % 2 === 1;
+
+        el.className = "cell";
+        el.textContent = "";
+
+        if (!cell.revealed) {
+          el.classList.add("covered");
+          if (cell.flagged) {
+            el.classList.add("flagged");
+            el.textContent = "🚩";
+          }
+          if (gameOver && !won && cell.flower && !cell.flagged) {
+            el.classList.remove("covered");
+            el.classList.add("revealed");
+            if (alt) el.classList.add("alt");
+            el.textContent = "🌸";
+          } else if (gameOver && !won && cell.flagged && !cell.flower) {
+            el.classList.remove("covered", "flagged");
+            el.classList.add("wrong-flag");
+            el.textContent = "✕";
+          } else if (won && cell.flower) {
+            el.classList.remove("covered");
+            el.classList.add("won-flower");
+            el.textContent = "🌸";
+          }
+          return;
+        }
+
+        el.classList.add("revealed");
+        if (alt) el.classList.add("alt");
+
+        if (cell.exploded) {
+          el.classList.add("exploded");
+          el.textContent = "💥";
+        } else if (cell.flower) {
+          el.textContent = "🌸";
+        } else if (cell.adj > 0) {
+          el.classList.add("has-num", `n${cell.adj}`);
+          el.textContent = cell.adj;
+        }
+      }
+
+      function revealAllEnd() {
+        for (let r = 0; r < rows; r++) {
+          for (let c = 0; c < cols; c++) {
+            renderCell(r, c);
+          }
+        }
+      }
+
+      function checkWin() {
+        if (revealedCount === rows * cols - totalFlowers) {
+          won = true;
+          gameOver = true;
+          stopTimer();
+          flaggedCount = totalFlowers;
+          for (const cell of board) {
+            if (cell.flower) cell.flagged = true;
+          }
+          revealAllEnd();
+
+          const prevBest = prefs.best[diffKey];
+          const isNewBest = prevBest == null || elapsed < prevBest;
+          if (isNewBest) {
+            prefs.best[diffKey] = elapsed;
+            savePrefs();
+          }
+          updateHud();
+
+          sfx.win();
+          startConfetti(confettiCanvas);
+          victorySub.textContent = isNewBest
+            ? `Nuovo record su ${DIFFS[diffKey].label}!`
+            : `Hai completato il livello ${DIFFS[diffKey].label}.`;
+          vTime.textContent = formatTime(elapsed);
+          vBest.textContent = formatTime(prefs.best[diffKey]);
+          victoryModal.classList.add("open");
+        }
+      }
+
+      function lose(r, c) {
+        gameOver = true;
+        won = false;
+        stopTimer();
+        board[idx(r, c)].exploded = true;
+        board[idx(r, c)].revealed = true;
+        revealAllEnd();
+        sfx.error();
+        lostBanner.classList.add("show");
+        showToast(toastEl, "Hai trovato un fiore! Riprova.", 2200);
+      }
+
+      function floodReveal(startR, startC) {
+        const stack = [[startR, startC]];
+        let opened = 0;
+
+        while (stack.length) {
+          const [r, c] = stack.pop();
+          const cell = board[idx(r, c)];
+          if (cell.revealed || cell.flagged) continue;
+
+          cell.revealed = true;
+          revealedCount += 1;
+          opened += 1;
+
+          if (cell.flower) {
+            lose(r, c);
+            return opened;
+          }
+
+          renderCell(r, c);
+
+          if (cell.adj === 0) {
+            for (const [nr, nc] of neighbors(r, c)) {
+              const nCell = board[idx(nr, nc)];
+              if (!nCell.revealed && !nCell.flagged) {
+                stack.push([nr, nc]);
+              }
+            }
+          }
+        }
+        return opened;
+      }
+
+      function handleReveal(r, c) {
+        if (gameOver) return;
+        const cell = board[idx(r, c)];
+        if (cell.flagged) return;
+
+        if (firstMove) {
+          firstMove = false;
+          placeFlowers(r, c);
+          startTimer();
+        }
+
+        if (cell.revealed) {
+          if (cell.adj > 0) handleChord(r, c);
+          return;
+        }
+
+        const opened = floodReveal(r, c);
+        if (!gameOver && opened > 0) {
+          sfx.move();
+          checkWin();
+        }
+      }
+
+      function handleChord(r, c) {
+        const cell = board[idx(r, c)];
+        const adj = neighbors(r, c);
+        let flags = 0;
+        for (const [nr, nc] of adj) {
+          if (board[idx(nr, nc)].flagged) flags += 1;
+        }
+        if (flags !== cell.adj) return;
+
+        let opened = 0;
+        for (const [nr, nc] of adj) {
+          const nCell = board[idx(nr, nc)];
+          if (!nCell.revealed && !nCell.flagged) {
+            opened += floodReveal(nr, nc);
+            if (gameOver) return;
+          }
+        }
+        if (opened > 0) {
+          sfx.move();
+          checkWin();
+        }
+      }
+
+      function handleFlag(r, c) {
+        if (gameOver) return;
+        const cell = board[idx(r, c)];
+        if (cell.revealed) return;
+
+        cell.flagged = !cell.flagged;
+        flaggedCount += cell.flagged ? 1 : -1;
+        renderCell(r, c);
+        updateHud();
+        sfx.move();
+      }
+
+      function newGame(nextDiff = diffKey) {
+        diffKey = DIFFS[nextDiff] ? nextDiff : "easy";
+        prefs.diff = diffKey;
+        savePrefs();
+
+        const cfg = DIFFS[diffKey];
+        cols = cfg.cols;
+        rows = cfg.rows;
+        totalFlowers = cfg.flowers;
+        firstMove = true;
+        gameOver = false;
+        won = false;
+        flaggedCount = 0;
+        revealedCount = 0;
+        elapsed = 0;
+
+        stopTimer();
+        stopConfetti(confettiCanvas);
+        victoryModal.classList.remove("open");
+        lostBanner.classList.remove("show");
+
+        updateCellSize();
+
+        board = Array.from({ length: rows * cols }, () => ({
+          flower: false,
+          adj: 0,
+          revealed: false,
+          flagged: false,
+          exploded: false,
+        }));
+
+        gridEl.innerHTML = "";
+        gridEl.style.gridTemplateColumns = `repeat(${cols}, var(--cell-size))`;
+        gridEl.style.gridTemplateRows = `repeat(${rows}, var(--cell-size))`;
+        cellEls = [];
+
+        const frag = document.createDocumentFragment();
+        for (let r = 0; r < rows; r++) {
+          for (let c = 0; c < cols; c++) {
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = "cell covered";
+            btn.setAttribute("aria-label", `Cella ${r + 1}, ${c + 1}`);
+            let pressTimer = null;
+            let pressTriggered = false;
+            let pressStartX = 0;
+            let pressStartY = 0;
+            const cancelPress = () => {
+              if (pressTimer) {
+                clearTimeout(pressTimer);
+                pressTimer = null;
+              }
+            };
+
+            btn.addEventListener("pointerdown", (e) => {
+              if (e.pointerType === "mouse") return;
+              pressTriggered = false;
+              pressStartX = e.clientX;
+              pressStartY = e.clientY;
+              cancelPress();
+              pressTimer = setTimeout(() => {
+                pressTimer = null;
+                if (!board[idx(r, c)].revealed && !gameOver) {
+                  pressTriggered = true;
+                  handleFlag(r, c);
+                  if (navigator.vibrate) navigator.vibrate(12);
+                }
+              }, 420);
+            });
+            btn.addEventListener("pointermove", (e) => {
+              if (pressTimer && Math.hypot(e.clientX - pressStartX, e.clientY - pressStartY) > 8) {
+                cancelPress();
+              }
+            });
+            btn.addEventListener("pointerup", cancelPress);
+            btn.addEventListener("pointercancel", cancelPress);
+            btn.addEventListener("click", () => {
+              if (pressTriggered) {
+                pressTriggered = false;
+                return;
+              }
+              if (flagMode && !board[idx(r, c)].revealed) {
+                handleFlag(r, c);
+              } else {
+                handleReveal(r, c);
+              }
+            });
+            btn.addEventListener("contextmenu", (e) => {
+              e.preventDefault();
+              handleFlag(r, c);
+            });
+            cellEls.push(btn);
+            frag.appendChild(btn);
+          }
+        }
+        gridEl.appendChild(frag);
+        updateHud();
+      }
+
+      modeBtns.forEach((btn) => {
+        btn.addEventListener("click", () => newGame(btn.dataset.diff));
+      });
+
+      flagModeBtn.addEventListener("click", () => {
+        flagMode = !flagMode;
+        updateHud();
+        showToast(toastEl, flagMode ? "Modalità bandiera attiva" : "Modalità scopri attiva", 1200);
+      });
+
+      newBtn.addEventListener("click", () => newGame());
+      retryBtn.addEventListener("click", () => newGame());
+      playAgainBtn.addEventListener("click", () => newGame());
+
+      soundBtn.addEventListener("click", () => {
+        prefs.sound = !prefs.sound;
+        savePrefs();
+        updateHud();
+      });
+
+      window.addEventListener("keydown", (e) => {
+        if (e.key === "n" || e.key === "N") newGame();
+        if (e.key === "f" || e.key === "F") {
+          flagMode = !flagMode;
+          updateHud();
+        }
+      });
+
+      window.addEventListener("resize", () => {
+        updateCellSize();
+        resizeConfetti(confettiCanvas);
+      });
+
+      newGame(diffKey);
+    })();
+  </script>
+</body>
+</html>
