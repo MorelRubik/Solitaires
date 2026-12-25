@@ -1,0 +1,1327 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#10131a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Giochi" />
+  <link rel="manifest" href="../manifest.json" />
+  <link rel="apple-touch-icon" href="../icons/apple-touch-icon.png" />
+  <title>Dama Italiana</title>
+  <link rel="stylesheet" href="../shared.css" />
+  <style>
+    :root {
+      --gold: #f0c975;
+      --gold-dim: rgba(240, 201, 117, 0.36);
+      --glass: rgba(24, 15, 10, 0.68);
+      --glass-border: rgba(240, 201, 117, 0.22);
+      --sq-light: #ebd9bc;
+      --sq-light-2: #dfcaa6;
+      --sq-dark: #6e452b;
+      --sq-dark-2: #54321e;
+      --frame-1: #4a2a16;
+      --frame-2: #2c170b;
+    }
+
+    body {
+      background:
+        radial-gradient(circle at 22% 18%, rgba(168, 102, 50, 0.22) 0%, transparent 45%),
+        radial-gradient(circle at 80% 82%, rgba(92, 52, 26, 0.32) 0%, transparent 48%),
+        linear-gradient(155deg, #21150e 0%, #150e09 55%, #0e0906 100%);
+    }
+
+    .table-wrap {
+      justify-content: center;
+      padding: 10px 14px 16px;
+      gap: 10px;
+    }
+
+    .board-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      width: 100%;
+      max-width: 680px;
+    }
+
+    .status-bar {
+      width: 100%;
+      max-width: min(86vmin, 560px);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 7px 14px;
+      border-radius: 12px;
+      background: rgba(18, 11, 7, 0.62);
+      border: 1px solid var(--glass-border);
+      font-size: 13px;
+      font-weight: 600;
+      color: #f4ece0;
+    }
+
+    .turn-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .turn-dot {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      box-shadow: inset 0 1px 2px rgba(255,255,255,0.4), 0 1px 4px rgba(0,0,0,0.5);
+    }
+
+    .turn-dot.w {
+      background: radial-gradient(circle at 32% 30%, #ffffff, #d9ccb4);
+      border: 1px solid #b5a489;
+    }
+
+    .turn-dot.b {
+      background: radial-gradient(circle at 32% 30%, #555961, #191b1f);
+      border: 1px solid #000;
+    }
+
+    .status-hint {
+      font-size: 12px;
+      color: var(--gold);
+      opacity: 0.92;
+      text-align: right;
+    }
+
+    .board-frame {
+      position: relative;
+      padding: 12px;
+      border-radius: 16px;
+      background: linear-gradient(145deg, var(--frame-1), var(--frame-2));
+      border: 2px solid rgba(240, 201, 117, 0.36);
+      box-shadow:
+        0 20px 48px rgba(0, 0, 0, 0.58),
+        inset 0 1px 0 rgba(255, 255, 255, 0.14),
+        inset 0 -2px 6px rgba(0, 0, 0, 0.5);
+    }
+
+    .dama-board {
+      position: relative;
+      display: grid;
+      grid-template-columns: repeat(8, 1fr);
+      grid-template-rows: repeat(8, 1fr);
+      width: min(86vw, calc(100dvh - 205px), 544px);
+      height: min(86vw, calc(100dvh - 205px), 544px);
+      border-radius: 6px;
+      overflow: hidden;
+      border: 2px solid #2b180d;
+      box-shadow: inset 0 2px 10px rgba(0, 0, 0, 0.38);
+      touch-action: none;
+    }
+
+    .sq {
+      position: relative;
+      display: grid;
+      place-items: center;
+      touch-action: none;
+    }
+
+    .sq.light {
+      background: linear-gradient(145deg, var(--sq-light), var(--sq-light-2));
+    }
+
+    .sq.dark {
+      background: linear-gradient(145deg, var(--sq-dark), var(--sq-dark-2));
+    }
+
+    .sq.last-move::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: rgba(240, 201, 117, 0.24);
+      pointer-events: none;
+    }
+
+    .sq.selected::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: rgba(255, 212, 59, 0.34);
+      box-shadow: inset 0 0 0 3px #ffd43b;
+      pointer-events: none;
+    }
+
+    .sq.hint-src::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      box-shadow: inset 0 0 0 3px #74c0fc;
+      background: rgba(116, 192, 252, 0.22);
+      pointer-events: none;
+    }
+
+    .sq.hint-dst::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      box-shadow: inset 0 0 0 3px #69db7c;
+      background: rgba(105, 219, 124, 0.26);
+      pointer-events: none;
+    }
+
+    .sq.legal-move::before {
+      content: "";
+      width: 28%;
+      height: 28%;
+      border-radius: 50%;
+      background: rgba(255, 232, 163, 0.72);
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
+      pointer-events: none;
+      z-index: 2;
+    }
+
+    .sq.legal-capture::before {
+      content: "";
+      position: absolute;
+      inset: 9%;
+      border-radius: 50%;
+      border: 3px solid #ff8787;
+      background: rgba(255, 107, 107, 0.22);
+      box-shadow: 0 0 10px rgba(255, 107, 107, 0.45);
+      pointer-events: none;
+      z-index: 2;
+      animation: capPulse 1s ease-in-out infinite;
+    }
+
+    @keyframes capPulse {
+      0%, 100% { transform: scale(1); opacity: 0.92; }
+      50% { transform: scale(1.06); opacity: 1; }
+    }
+
+    .sq.must-capture .piece {
+      box-shadow:
+        0 0 0 2.5px #ffd43b,
+        0 6px 12px rgba(0, 0, 0, 0.48),
+        inset 0 2px 3px rgba(255, 255, 255, 0.35);
+    }
+
+    .sq.drop-hover::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      box-shadow: inset 0 0 0 3px #ffe066;
+      background: rgba(255, 224, 102, 0.28);
+      pointer-events: none;
+    }
+
+    .piece {
+      position: relative;
+      z-index: 3;
+      width: 78%;
+      height: 78%;
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      touch-action: none;
+      transition: transform 0.14s ease, box-shadow 0.14s ease;
+    }
+
+    .piece:active {
+      transform: scale(0.95);
+    }
+
+    .piece::before {
+      content: "";
+      position: absolute;
+      inset: 14%;
+      border-radius: 50%;
+      pointer-events: none;
+    }
+
+    .piece.white {
+      background: radial-gradient(circle at 32% 28%, #fffdf8 0%, #ede2cc 58%, #c9b697 100%);
+      border: 2px solid #9e8a6b;
+      box-shadow:
+        0 5px 10px rgba(0, 0, 0, 0.45),
+        inset 0 2px 3px rgba(255, 255, 255, 0.85),
+        inset 0 -3px 5px rgba(120, 95, 62, 0.35);
+      color: #6b4c24;
+    }
+
+    .piece.white::before {
+      border: 2px solid rgba(145, 118, 82, 0.45);
+      box-shadow: inset 0 1px 2px rgba(255, 255, 255, 0.7);
+    }
+
+    .piece.black {
+      background: radial-gradient(circle at 32% 28%, #575d66 0%, #2b2f36 52%, #131519 100%);
+      border: 2px solid #090a0c;
+      box-shadow:
+        0 5px 10px rgba(0, 0, 0, 0.56),
+        inset 0 2px 3px rgba(255, 255, 255, 0.22),
+        inset 0 -3px 5px rgba(0, 0, 0, 0.75);
+      color: #f0c975;
+    }
+
+    .piece.black::before {
+      border: 2px solid rgba(255, 255, 255, 0.14);
+      box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.5);
+    }
+
+    .piece.king .crown {
+      position: relative;
+      z-index: 4;
+      font-size: clamp(16px, 3.6vmin, 26px);
+      line-height: 1;
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
+    }
+
+    .piece.white.king .crown {
+      color: #b07d23;
+      text-shadow: 0 1px 0 rgba(255, 255, 255, 0.8);
+    }
+
+    .piece.black.king .crown {
+      color: #f0c975;
+    }
+
+    .piece.dragging-origin {
+      opacity: 0.25;
+    }
+
+    .drag-piece {
+      position: fixed;
+      z-index: 9999;
+      pointer-events: none;
+      transform: translate(-50%, -50%) scale(1.1);
+      filter: drop-shadow(0 12px 18px rgba(0, 0, 0, 0.55));
+    }
+
+    .coord-lbl {
+      position: absolute;
+      font-size: 9px;
+      font-weight: 700;
+      opacity: 0.55;
+      pointer-events: none;
+      line-height: 1;
+    }
+
+    .sq.light .coord-lbl { color: #5c3a22; }
+    .sq.dark .coord-lbl { color: #ebd9bc; }
+    .coord-lbl.rank { top: 3px; left: 4px; }
+    .coord-lbl.file { bottom: 3px; right: 4px; }
+
+    .modal {
+      background: linear-gradient(180deg, #3c2416, #21130b);
+    }
+
+    .hud-score-w { color: #f8f0e2; }
+    .hud-score-b { color: #d8c2a0; }
+
+    @media (max-width: 680px) {
+      .board-frame { padding: 8px; }
+      .dama-board {
+        width: min(94vw, calc(100dvh - 220px), 500px);
+        height: min(94vw, calc(100dvh - 220px), 500px);
+      }
+      .status-bar { padding: 6px 10px; font-size: 12px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header class="hud">
+      <div class="hud-left">
+        <a class="btn btn-icon" href="../index.html" title="Menu Giochi" aria-label="Menu Giochi">←</a>
+        <div class="brand">
+          <span class="brand-icon" aria-hidden="true">◎</span>
+          <span class="brand-text">DAMA</span>
+        </div>
+        <div class="mode-switch" role="group" aria-label="Modalità">
+          <button class="mode-btn" data-mode="easy">Facile</button>
+          <button class="mode-btn" data-mode="medium">Medio</button>
+          <button class="mode-btn" data-mode="hard">Difficile</button>
+          <button class="mode-btn" data-mode="2p">2G</button>
+        </div>
+      </div>
+
+      <div class="hud-center">
+        <div class="stat">
+          <span class="stat-label">Bianchi</span>
+          <span class="stat-value hud-score-w" id="whiteCount">12</span>
+        </div>
+        <div class="stat">
+          <span class="stat-label">Neri</span>
+          <span class="stat-value hud-score-b" id="blackCount">12</span>
+        </div>
+        <div class="stat">
+          <span class="stat-label">Mosse</span>
+          <span class="stat-value" id="movesCount">0</span>
+        </div>
+      </div>
+
+      <div class="hud-right">
+        <button class="btn" id="undoBtn" title="Annulla (Z)">↶ Annulla</button>
+        <button class="btn" id="hintBtn" title="Aiuto (H)">💡 Aiuto</button>
+        <button class="btn btn-primary" id="newBtn" title="Nuova partita (N)">Nuova</button>
+        <button class="btn btn-icon" id="soundBtn" title="Audio" aria-label="Audio">🔊</button>
+      </div>
+    </header>
+
+    <main class="table-wrap">
+      <div class="board-wrap">
+        <div class="status-bar">
+          <div class="turn-pill">
+            <span class="turn-dot w" id="turnDot"></span>
+            <span id="turnLabel">Turno: Bianchi</span>
+          </div>
+          <span class="status-hint" id="statusHint"></span>
+        </div>
+
+        <div class="board-frame">
+          <div class="dama-board" id="board" role="grid" aria-label="Damiera 8 per 8"></div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <canvas id="confettiCanvas"></canvas>
+
+  <div class="modal-backdrop" id="victoryModal" role="dialog" aria-modal="true">
+    <div class="modal">
+      <div class="modal-crown" id="modalIcon">👑</div>
+      <h2 id="modalTitle">Vittoria!</h2>
+      <p id="modalMsg">Partita conclusa.</p>
+      <div class="modal-stats">
+        <div class="modal-stat">
+          <strong id="modalMoves">0</strong>
+          <span>Mosse</span>
+        </div>
+        <div class="modal-stat">
+          <strong id="modalWhite">0</strong>
+          <span>Bianchi</span>
+        </div>
+        <div class="modal-stat">
+          <strong id="modalBlack">0</strong>
+          <span>Neri</span>
+        </div>
+      </div>
+      <div class="modal-actions">
+        <button class="btn btn-primary" id="modalNewBtn">Nuova partita</button>
+        <button class="btn" id="modalCloseBtn">Chiudi</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script src="../shared.js"></script>
+  <script>
+    (() => {
+      const STORAGE_KEY = "solitari_dama_v1";
+      const S = window.Solitari;
+      const BOARD_SIZE = 8;
+      const DIRS_W = [[-1, -1], [-1, 1]];
+      const DIRS_B = [[1, -1], [1, 1]];
+      const DIRS_ALL = [[-1, -1], [-1, 1], [1, -1], [1, 1]];
+      const FILES = ["a", "b", "c", "d", "e", "f", "g", "h"];
+
+      // Piece values: 0 empty, "w" white man, "W" white king, "b" black man, "B" black king
+      const isWhite = (p) => p === "w" || p === "W";
+      const isBlack = (p) => p === "b" || p === "B";
+      const isKing = (p) => p === "W" || p === "B";
+      const colorOf = (p) => (isWhite(p) ? "w" : isBlack(p) ? "b" : null);
+      const isEnemy = (p, color) => p !== 0 && colorOf(p) !== color;
+      const inBounds = (r, c) => r >= 0 && r < BOARD_SIZE && c >= 0 && c < BOARD_SIZE;
+
+      const boardEl = document.getElementById("board");
+      const whiteCountEl = document.getElementById("whiteCount");
+      const blackCountEl = document.getElementById("blackCount");
+      const movesCountEl = document.getElementById("movesCount");
+      const turnDotEl = document.getElementById("turnDot");
+      const turnLabelEl = document.getElementById("turnLabel");
+      const statusHintEl = document.getElementById("statusHint");
+      const undoBtn = document.getElementById("undoBtn");
+      const hintBtn = document.getElementById("hintBtn");
+      const newBtn = document.getElementById("newBtn");
+      const soundBtn = document.getElementById("soundBtn");
+      const toastEl = document.getElementById("toast");
+      const confettiCanvas = document.getElementById("confettiCanvas");
+      const victoryModal = document.getElementById("victoryModal");
+      const modalIcon = document.getElementById("modalIcon");
+      const modalTitle = document.getElementById("modalTitle");
+      const modalMsg = document.getElementById("modalMsg");
+      const modalMoves = document.getElementById("modalMoves");
+      const modalWhite = document.getElementById("modalWhite");
+      const modalBlack = document.getElementById("modalBlack");
+      const modalNewBtn = document.getElementById("modalNewBtn");
+      const modalCloseBtn = document.getElementById("modalCloseBtn");
+      const modeBtns = Array.from(document.querySelectorAll(".mode-btn"));
+
+      let state = null;
+      let soundEnabled = true;
+      let botTimer = null;
+      let dragCtx = null;
+
+      // Transient UI state
+      let selected = null;       // { r, c }
+      let activeChain = null;    // { r, c, moves: [...] } while multi-jumping
+      let hintMove = null;       // { from, to }
+
+      const sfx = S.createSfx(() => soundEnabled);
+
+      function initialBoard() {
+        const b = Array.from({ length: BOARD_SIZE }, () => Array(BOARD_SIZE).fill(0));
+        for (let r = 0; r < 3; r++) {
+          for (let c = 0; c < BOARD_SIZE; c++) {
+            if ((r + c) % 2 === 1) b[r][c] = "b";
+          }
+        }
+        for (let r = 5; r < 8; r++) {
+          for (let c = 0; c < BOARD_SIZE; c++) {
+            if ((r + c) % 2 === 1) b[r][c] = "w";
+          }
+        }
+        return b;
+      }
+
+      function cloneBoard(b) {
+        return b.map((row) => row.slice());
+      }
+
+      function countPieces(b) {
+        let w = 0, bl = 0;
+        for (let r = 0; r < BOARD_SIZE; r++) {
+          for (let c = 0; c < BOARD_SIZE; c++) {
+            if (isWhite(b[r][c])) w++;
+            else if (isBlack(b[r][c])) bl++;
+          }
+        }
+        return { w, b: bl };
+      }
+
+      // Generate all capture sequences for a single piece according to Italian Dama rules
+      function getPieceCaptures(board, r, c) {
+        const p = board[r][c];
+        if (!p) return [];
+        const color = colorOf(p);
+        const king = isKing(p);
+        const dirs = king ? DIRS_ALL : (color === "w" ? DIRS_W : DIRS_B);
+        const results = [];
+
+        function dfs(curBoard, cr, cc, path, captured) {
+          let foundNext = false;
+          for (const [dr, dc] of dirs) {
+            const mr = cr + dr;
+            const mc = cc + dc;
+            const lr = cr + dr * 2;
+            const lc = cc + dc * 2;
+            if (!inBounds(lr, lc)) continue;
+            const mid = curBoard[mr][mc];
+            if (!isEnemy(mid, color)) continue;
+            // In Dama Italiana a man (pedina) CANNOT capture a king (dama)
+            if (!king && isKing(mid)) continue;
+            if (curBoard[lr][lc] !== 0) continue;
+
+            foundNext = true;
+            const nextBoard = cloneBoard(curBoard);
+            nextBoard[lr][lc] = nextBoard[cr][cc];
+            nextBoard[cr][cc] = 0;
+            nextBoard[mr][mc] = 0;
+
+            const capInfo = { r: mr, c: mc, wasKing: isKing(mid) };
+            const nextPath = path.concat({ r: lr, c: lc });
+            const nextCaptured = captured.concat(capInfo);
+
+            // In Italian Dama, reaching back row promotes and ends the capture chain
+            const promoted = !king && ((color === "w" && lr === 0) || (color === "b" && lr === BOARD_SIZE - 1));
+            if (promoted) {
+              results.push({
+                from: { r, c },
+                path: nextPath,
+                captured: nextCaptured,
+                byKing: king,
+                promotes: true,
+              });
+            } else {
+              dfs(nextBoard, lr, lc, nextPath, nextCaptured);
+            }
+          }
+          if (!foundNext && captured.length > 0) {
+            results.push({
+              from: { r, c },
+              path,
+              captured,
+              byKing: king,
+              promotes: false,
+            });
+          }
+        }
+
+        dfs(board, r, c, [], []);
+        return results;
+      }
+
+      // Italian Dama priority rule (presa obbligatoria + regola della maggioranza)
+      function compareCapturePriority(a, b) {
+        if (a.captured.length !== b.captured.length) {
+          return a.captured.length - b.captured.length;
+        }
+        if (a.byKing !== b.byKing) {
+          return a.byKing ? 1 : -1;
+        }
+        const aKings = a.captured.filter((x) => x.wasKing).length;
+        const bKings = b.captured.filter((x) => x.wasKing).length;
+        if (aKings !== bKings) {
+          return aKings - bKings;
+        }
+        // Earliest captured king wins tie-break
+        const len = Math.min(a.captured.length, b.captured.length);
+        for (let i = 0; i < len; i++) {
+          if (a.captured[i].wasKing !== b.captured[i].wasKing) {
+            return a.captured[i].wasKing ? 1 : -1;
+          }
+        }
+        return 0;
+      }
+
+      function getLegalMoves(board, color) {
+        let captures = [];
+        const regulars = [];
+
+        for (let r = 0; r < BOARD_SIZE; r++) {
+          for (let c = 0; c < BOARD_SIZE; c++) {
+            const p = board[r][c];
+            if (!p || colorOf(p) !== color) continue;
+
+            const caps = getPieceCaptures(board, r, c);
+            if (caps.length > 0) captures.push(...caps);
+
+            const dirs = isKing(p) ? DIRS_ALL : (color === "w" ? DIRS_W : DIRS_B);
+            for (const [dr, dc] of dirs) {
+              const nr = r + dr;
+              const nc = c + dc;
+              if (inBounds(nr, nc) && board[nr][nc] === 0) {
+                const promotes = !isKing(p) && ((color === "w" && nr === 0) || (color === "b" && nr === BOARD_SIZE - 1));
+                regulars.push({
+                  from: { r, c },
+                  path: [{ r: nr, c: nc }],
+                  captured: [],
+                  byKing: isKing(p),
+                  promotes,
+                });
+              }
+            }
+          }
+        }
+
+        if (captures.length > 0) {
+          let best = captures[0];
+          for (let i = 1; i < captures.length; i++) {
+            if (compareCapturePriority(captures[i], best) > 0) best = captures[i];
+          }
+          captures = captures.filter((m) => compareCapturePriority(m, best) === 0);
+          return { moves: captures, mustCapture: true };
+        }
+        return { moves: regulars, mustCapture: false };
+      }
+
+      function applyMove(board, move) {
+        const next = cloneBoard(board);
+        const p = next[move.from.r][move.from.c];
+        next[move.from.r][move.from.c] = 0;
+        for (const cap of move.captured) {
+          next[cap.r][cap.c] = 0;
+        }
+        const dest = move.path[move.path.length - 1];
+        let finalP = p;
+        if (!isKing(p)) {
+          if (p === "w" && dest.r === 0) finalP = "W";
+          if (p === "b" && dest.r === BOARD_SIZE - 1) finalP = "B";
+        }
+        next[dest.r][dest.c] = finalP;
+        return next;
+      }
+
+      // Single-step execution for interactive multi-jump animations
+      function applySingleStep(board, from, to, capPos) {
+        const next = cloneBoard(board);
+        const p = next[from.r][from.c];
+        next[from.r][from.c] = 0;
+        if (capPos) next[capPos.r][capPos.c] = 0;
+        let finalP = p;
+        if (!isKing(p)) {
+          if (p === "w" && to.r === 0) finalP = "W";
+          if (p === "b" && to.r === BOARD_SIZE - 1) finalP = "B";
+        }
+        next[to.r][to.c] = finalP;
+        return next;
+      }
+
+      // Evaluation for AI (positive favors Black)
+      function evaluateBoard(board) {
+        let score = 0;
+        for (let r = 0; r < BOARD_SIZE; r++) {
+          for (let c = 0; c < BOARD_SIZE; c++) {
+            const p = board[r][c];
+            if (!p) continue;
+            const centerBonus = (c >= 2 && c <= 5 && r >= 2 && r <= 5) ? 6 : 0;
+            const edgeBonus = (c === 0 || c === 7) ? 3 : 0;
+            if (p === "b") {
+              score += 100 + r * 5 + centerBonus + edgeBonus + (r === 0 ? 12 : 0);
+            } else if (p === "B") {
+              score += 210 + centerBonus * 1.6;
+            } else if (p === "w") {
+              score -= 100 + (7 - r) * 5 + centerBonus + edgeBonus + (r === 7 ? 12 : 0);
+            } else if (p === "W") {
+              score -= 210 + centerBonus * 1.6;
+            }
+          }
+        }
+        return score;
+      }
+
+      function minimax(board, depth, alpha, beta, color) {
+        const legal = getLegalMoves(board, color);
+        if (legal.moves.length === 0) {
+          return color === "b" ? -10000 - depth : 10000 + depth;
+        }
+        if (depth === 0) {
+          return evaluateBoard(board) + (color === "b" ? legal.moves.length : -legal.moves.length) * 2;
+        }
+
+        if (color === "b") {
+          let best = -Infinity;
+          for (const m of legal.moves) {
+            const val = minimax(applyMove(board, m), depth - 1, alpha, beta, "w");
+            if (val > best) best = val;
+            if (val > alpha) alpha = val;
+            if (beta <= alpha) break;
+          }
+          return best;
+        } else {
+          let best = Infinity;
+          for (const m of legal.moves) {
+            const val = minimax(applyMove(board, m), depth - 1, alpha, beta, "b");
+            if (val < best) best = val;
+            if (val < beta) beta = val;
+            if (beta <= alpha) break;
+          }
+          return best;
+        }
+      }
+
+      function chooseBestMove(board, color, mode) {
+        const legal = getLegalMoves(board, color);
+        if (legal.moves.length === 0) return null;
+        if (legal.moves.length === 1) return legal.moves[0];
+
+        if (mode === "easy") {
+          // Slight preference for promotion, otherwise mostly random
+          const promos = legal.moves.filter((m) => m.promotes);
+          if (promos.length && Math.random() < 0.7) {
+            return promos[Math.floor(Math.random() * promos.length)];
+          }
+          return legal.moves[Math.floor(Math.random() * legal.moves.length)];
+        }
+
+        const depth = mode === "hard" ? 5 : 3;
+        let bestScore = color === "b" ? -Infinity : Infinity;
+        let bestMoves = [];
+
+        for (const m of legal.moves) {
+          const next = applyMove(board, m);
+          const sc = minimax(next, depth - 1, -Infinity, Infinity, color === "b" ? "w" : "b");
+          if (color === "b") {
+            if (sc > bestScore + 0.001) {
+              bestScore = sc;
+              bestMoves = [m];
+            } else if (Math.abs(sc - bestScore) <= 0.001) {
+              bestMoves.push(m);
+            }
+          } else {
+            if (sc < bestScore - 0.001) {
+              bestScore = sc;
+              bestMoves = [m];
+            } else if (Math.abs(sc - bestScore) <= 0.001) {
+              bestMoves.push(m);
+            }
+          }
+        }
+        return bestMoves[Math.floor(Math.random() * bestMoves.length)];
+      }
+
+      function saveState() {
+        S.saveJson(STORAGE_KEY, {
+          state,
+          soundEnabled,
+        });
+      }
+
+      function newGame(mode = state ? state.mode : "medium") {
+        clearTimeout(botTimer);
+        S.stopConfetti(confettiCanvas);
+        victoryModal.classList.remove("open");
+        selected = null;
+        activeChain = null;
+        hintMove = null;
+        state = {
+          mode,
+          board: initialBoard(),
+          turn: "w",
+          moves: 0,
+          quietPlies: 0,
+          lastMove: null,
+          winner: null, // "w", "b", "draw", or null
+          history: [],
+        };
+        saveState();
+        render();
+      }
+
+      function pushHistory() {
+        state.history.push({
+          board: cloneBoard(state.board),
+          turn: state.turn,
+          moves: state.moves,
+          quietPlies: state.quietPlies,
+          lastMove: state.lastMove ? { ...state.lastMove } : null,
+        });
+        if (state.history.length > 80) state.history.shift();
+      }
+
+      function checkGameEnd() {
+        const counts = countPieces(state.board);
+        if (counts.w === 0) {
+          finishGame("b");
+          return true;
+        }
+        if (counts.b === 0) {
+          finishGame("w");
+          return true;
+        }
+        const legal = getLegalMoves(state.board, state.turn);
+        if (legal.moves.length === 0) {
+          finishGame(state.turn === "w" ? "b" : "w");
+          return true;
+        }
+        if (state.quietPlies >= 40) {
+          finishGame("draw");
+          return true;
+        }
+        return false;
+      }
+
+      function finishGame(winner) {
+        state.winner = winner;
+        saveState();
+        render();
+
+        const counts = countPieces(state.board);
+        modalMoves.textContent = String(state.moves);
+        modalWhite.textContent = String(counts.w);
+        modalBlack.textContent = String(counts.b);
+
+        if (winner === "draw") {
+          modalIcon.textContent = "🤝";
+          modalTitle.textContent = "Patta!";
+          modalMsg.textContent = "40 mosse senza prese né movimenti di pedina.";
+        } else if (state.mode !== "2p" && winner === "b") {
+          modalIcon.textContent = "🏁";
+          modalTitle.textContent = "Sconfitta";
+          modalMsg.textContent = "I Neri hanno vinto questa partita.";
+          sfx.error();
+        } else {
+          modalIcon.textContent = "👑";
+          modalTitle.textContent = winner === "w" ? "Vincono i Bianchi!" : "Vincono i Neri!";
+          modalMsg.textContent = state.mode === "2p" ? "Ottima partita!" : "Hai sconfitto il computer.";
+          sfx.win();
+          S.startConfetti(confettiCanvas);
+        }
+        victoryModal.classList.add("open");
+      }
+
+      function getInteractiveMoves() {
+        if (activeChain) {
+          return { moves: activeChain.moves, mustCapture: true };
+        }
+        return getLegalMoves(state.board, state.turn);
+      }
+
+      function isHumanTurn() {
+        if (state.winner) return false;
+        if (state.mode === "2p") return true;
+        return state.turn === "w";
+      }
+
+      function handleStepMove(moveFrom, destSquare) {
+        const legal = getInteractiveMoves();
+        let candidates = legal.moves.filter(
+          (m) => m.from.r === moveFrom.r && m.from.c === moveFrom.c && m.path[0].r === destSquare.r && m.path[0].c === destSquare.c
+        );
+
+        // Also allow clicking final destination directly if unambiguous
+        if (candidates.length === 0) {
+          const fullMatch = legal.moves.find(
+            (m) =>
+              m.from.r === moveFrom.r &&
+              m.from.c === moveFrom.c &&
+              m.path[m.path.length - 1].r === destSquare.r &&
+              m.path[m.path.length - 1].c === destSquare.c
+          );
+          if (fullMatch) {
+            executeFullMove(fullMatch);
+            return true;
+          }
+          return false;
+        }
+
+        const firstMove = candidates[0];
+        if (!activeChain) {
+          pushHistory();
+        }
+
+        hintMove = null;
+        const cap = firstMove.captured.length > 0 ? firstMove.captured[0] : null;
+        const prevPiece = state.board[moveFrom.r][moveFrom.c];
+        state.board = applySingleStep(state.board, moveFrom, destSquare, cap);
+        state.lastMove = { from: { ...moveFrom }, to: { ...destSquare } };
+
+        const remaining = candidates
+          .filter((m) => m.path.length > 1)
+          .map((m) => ({
+            from: { ...destSquare },
+            path: m.path.slice(1),
+            captured: m.captured.slice(1),
+            byKing: m.byKing,
+            promotes: m.promotes,
+          }));
+
+        if (remaining.length > 0) {
+          activeChain = { r: destSquare.r, c: destSquare.c, moves: remaining };
+          selected = { r: destSquare.r, c: destSquare.c };
+          sfx.move();
+          render();
+          return true;
+        }
+
+        // Complete turn
+        activeChain = null;
+        selected = null;
+        state.moves++;
+        if (cap || !isKing(prevPiece)) state.quietPlies = 0;
+        else state.quietPlies++;
+
+        const promotedNow = !isKing(prevPiece) && isKing(state.board[destSquare.r][destSquare.c]);
+        if (promotedNow) sfx.complete();
+        else sfx.move();
+
+        state.turn = state.turn === "w" ? "b" : "w";
+        saveState();
+        render();
+
+        if (!checkGameEnd()) {
+          maybeTriggerBot();
+        }
+        return true;
+      }
+
+      function executeFullMove(move) {
+        if (!activeChain) pushHistory();
+        hintMove = null;
+        const prevPiece = state.board[move.from.r][move.from.c];
+        state.board = applyMove(state.board, move);
+        const dest = move.path[move.path.length - 1];
+        state.lastMove = { from: { ...move.from }, to: { ...dest } };
+        activeChain = null;
+        selected = null;
+        state.moves++;
+        if (move.captured.length > 0 || !isKing(prevPiece)) state.quietPlies = 0;
+        else state.quietPlies++;
+
+        const promotedNow = !isKing(prevPiece) && isKing(state.board[dest.r][dest.c]);
+        if (promotedNow) sfx.complete();
+        else sfx.move();
+
+        state.turn = state.turn === "w" ? "b" : "w";
+        saveState();
+        render();
+
+        if (!checkGameEnd()) {
+          maybeTriggerBot();
+        }
+      }
+
+      function maybeTriggerBot() {
+        if (state.winner || state.mode === "2p" || state.turn !== "b") return;
+        clearTimeout(botTimer);
+        botTimer = setTimeout(() => {
+          if (state.winner || state.mode === "2p" || state.turn !== "b") return;
+          const move = chooseBestMove(state.board, "b", state.mode);
+          if (!move) {
+            checkGameEnd();
+            return;
+          }
+          playBotMoveAnimated(move);
+        }, 360);
+      }
+
+      function playBotMoveAnimated(move) {
+        if (move.path.length <= 1) {
+          executeFullMove(move);
+          return;
+        }
+        pushHistory();
+        let step = 0;
+        let curFrom = { ...move.from };
+        const prevPiece = state.board[move.from.r][move.from.c];
+
+        function doStep() {
+          if (state.winner) return;
+          const to = move.path[step];
+          const cap = move.captured[step] || null;
+          state.board = applySingleStep(state.board, curFrom, to, cap);
+          state.lastMove = { from: { ...curFrom }, to: { ...to } };
+          curFrom = { ...to };
+          step++;
+          sfx.move();
+          render();
+
+          if (step < move.path.length) {
+            botTimer = setTimeout(doStep, 260);
+          } else {
+            state.moves++;
+            if (move.captured.length > 0 || !isKing(prevPiece)) state.quietPlies = 0;
+            else state.quietPlies++;
+            state.turn = "w";
+            saveState();
+            render();
+            checkGameEnd();
+          }
+        }
+        doStep();
+      }
+
+      function render() {
+        const counts = countPieces(state.board);
+        whiteCountEl.textContent = String(counts.w);
+        blackCountEl.textContent = String(counts.b);
+        movesCountEl.textContent = String(state.moves);
+
+        modeBtns.forEach((btn) => {
+          btn.classList.toggle("active", btn.dataset.mode === state.mode);
+        });
+
+        turnDotEl.className = `turn-dot ${state.turn}`;
+        if (state.winner === "draw") {
+          turnLabelEl.textContent = "Partita patta";
+        } else if (state.winner) {
+          turnLabelEl.textContent = state.winner === "w" ? "Vincono i Bianchi" : "Vincono i Neri";
+        } else {
+          turnLabelEl.textContent = state.turn === "w" ? "Turno: Bianchi" : (state.mode === "2p" ? "Turno: Neri" : "Turno: Neri (CPU)");
+        }
+
+        const legal = state.winner ? { moves: [], mustCapture: false } : getInteractiveMoves();
+        if (activeChain) {
+          statusHintEl.textContent = "Continua la presa!";
+        } else if (legal.mustCapture && isHumanTurn()) {
+          statusHintEl.textContent = "Presa obbligatoria";
+        } else {
+          statusHintEl.textContent = "";
+        }
+
+        const canUndo = !activeChain && state.history.length > 0;
+        undoBtn.disabled = !canUndo;
+        hintBtn.disabled = !isHumanTurn() || !!activeChain;
+        soundBtn.textContent = soundEnabled ? "🔊" : "🔇";
+
+        // Compute sets for highlighting
+        const mustCapSet = new Set();
+        if (legal.mustCapture && isHumanTurn()) {
+          for (const m of legal.moves) {
+            mustCapSet.add(`${m.from.r},${m.from.c}`);
+          }
+        }
+
+        const targetMap = new Map(); // "r,c" -> isCapture
+        if (selected && isHumanTurn()) {
+          for (const m of legal.moves) {
+            if (m.from.r === selected.r && m.from.c === selected.c) {
+              const first = m.path[0];
+              targetMap.set(`${first.r},${first.c}`, m.captured.length > 0);
+              const last = m.path[m.path.length - 1];
+              if (last.r !== first.r || last.c !== first.c) {
+                targetMap.set(`${last.r},${last.c}`, m.captured.length > 0);
+              }
+            }
+          }
+        }
+
+        boardEl.innerHTML = "";
+        for (let r = 0; r < BOARD_SIZE; r++) {
+          for (let c = 0; c < BOARD_SIZE; c++) {
+            const sq = document.createElement("div");
+            const dark = (r + c) % 2 === 1;
+            sq.className = `sq ${dark ? "dark" : "light"}`;
+            sq.dataset.r = String(r);
+            sq.dataset.c = String(c);
+
+            const key = `${r},${c}`;
+            if (state.lastMove && (
+              (state.lastMove.from.r === r && state.lastMove.from.c === c) ||
+              (state.lastMove.to.r === r && state.lastMove.to.c === c)
+            )) {
+              sq.classList.add("last-move");
+            }
+            if (selected && selected.r === r && selected.c === c) {
+              sq.classList.add("selected");
+            }
+            if (hintMove) {
+              if (hintMove.from.r === r && hintMove.from.c === c) sq.classList.add("hint-src");
+              if (hintMove.to.r === r && hintMove.to.c === c) sq.classList.add("hint-dst");
+            }
+            if (mustCapSet.has(key)) {
+              sq.classList.add("must-capture");
+            }
+            if (targetMap.has(key)) {
+              sq.classList.add(targetMap.get(key) ? "legal-capture" : "legal-move");
+            }
+
+            if (c === 0) {
+              const rk = document.createElement("span");
+              rk.className = "coord-lbl rank";
+              rk.textContent = String(BOARD_SIZE - r);
+              sq.appendChild(rk);
+            }
+            if (r === BOARD_SIZE - 1) {
+              const fl = document.createElement("span");
+              fl.className = "coord-lbl file";
+              fl.textContent = FILES[c];
+              sq.appendChild(fl);
+            }
+
+            const p = state.board[r][c];
+            if (p) {
+              const pieceEl = document.createElement("div");
+              pieceEl.className = `piece ${isWhite(p) ? "white" : "black"}${isKing(p) ? " king" : ""}`;
+              if (isKing(p)) {
+                const crown = document.createElement("span");
+                crown.className = "crown";
+                crown.textContent = "♛";
+                pieceEl.appendChild(crown);
+              }
+              sq.appendChild(pieceEl);
+            }
+
+            boardEl.appendChild(sq);
+          }
+        }
+      }
+
+      function squareFromPoint(x, y) {
+        const els = document.elementsFromPoint(x, y);
+        for (const el of els) {
+          if (el.classList && el.classList.contains("sq")) {
+            return { r: Number(el.dataset.r), c: Number(el.dataset.c), el };
+          }
+        }
+        return null;
+      }
+
+      // Pointer Events: unified tap + drag for touch, iPad, and mouse
+      boardEl.addEventListener("pointerdown", (e) => {
+        if (e.pointerType === "mouse" && e.button !== 0) return;
+        if (!isHumanTurn()) return;
+
+        const sqInfo = squareFromPoint(e.clientX, e.clientY);
+        if (!sqInfo) return;
+        const { r, c, el } = sqInfo;
+        const piece = state.board[r][c];
+
+        // Tap on a destination of already-selected piece
+        if (selected && (selected.r !== r || selected.c !== c)) {
+          if (handleStepMove(selected, { r, c })) return;
+        }
+
+        // Cannot switch away while in mandatory multi-jump chain
+        if (activeChain && (r !== activeChain.r || c !== activeChain.c)) {
+          S.showToast(toastEl, "Completa la presa multipla");
+          return;
+        }
+
+        if (!piece || colorOf(piece) !== state.turn) {
+          if (!activeChain) {
+            selected = null;
+            render();
+          }
+          return;
+        }
+
+        const legal = getInteractiveMoves();
+        const hasMove = legal.moves.some((m) => m.from.r === r && m.from.c === c);
+        if (!hasMove) {
+          if (legal.mustCapture) {
+            S.showToast(toastEl, "Devi eseguire la presa migliore");
+            sfx.error();
+          }
+          return;
+        }
+
+        selected = { r, c };
+        render();
+
+        // Prepare drag
+        const freshSq = boardEl.querySelector(`.sq[data-r="${r}"][data-c="${c}"]`);
+        const pieceEl = freshSq ? freshSq.querySelector(".piece") : null;
+        if (!pieceEl) return;
+
+        const rect = pieceEl.getBoundingClientRect();
+        dragCtx = {
+          pointerId: e.pointerId,
+          from: { r, c },
+          startX: e.clientX,
+          startY: e.clientY,
+          moved: false,
+          size: rect.width,
+          ghost: null,
+          originEl: pieceEl,
+          hoverSq: null,
+        };
+        try {
+          boardEl.setPointerCapture(e.pointerId);
+        } catch (_) {}
+      });
+
+      boardEl.addEventListener("pointermove", (e) => {
+        if (!dragCtx || e.pointerId !== dragCtx.pointerId) return;
+        const dx = e.clientX - dragCtx.startX;
+        const dy = e.clientY - dragCtx.startY;
+        if (!dragCtx.moved && Math.hypot(dx, dy) > 6) {
+          dragCtx.moved = true;
+          const ghost = dragCtx.originEl.cloneNode(true);
+          ghost.classList.add("drag-piece");
+          ghost.style.width = `${dragCtx.size}px`;
+          ghost.style.height = `${dragCtx.size}px`;
+          document.body.appendChild(ghost);
+          dragCtx.ghost = ghost;
+          dragCtx.originEl.classList.add("dragging-origin");
+        }
+        if (dragCtx.moved && dragCtx.ghost) {
+          dragCtx.ghost.style.left = `${e.clientX}px`;
+          dragCtx.ghost.style.top = `${e.clientY}px`;
+          const hit = squareFromPoint(e.clientX, e.clientY);
+          if (dragCtx.hoverSq && (!hit || hit.el !== dragCtx.hoverSq)) {
+            dragCtx.hoverSq.classList.remove("drop-hover");
+            dragCtx.hoverSq = null;
+          }
+          if (hit) {
+            hit.el.classList.add("drop-hover");
+            dragCtx.hoverSq = hit.el;
+          }
+        }
+      });
+
+      function endDrag(e, cancelled) {
+        if (!dragCtx || e.pointerId !== dragCtx.pointerId) return;
+        const ctx = dragCtx;
+        dragCtx = null;
+        if (ctx.hoverSq) ctx.hoverSq.classList.remove("drop-hover");
+        if (ctx.ghost) ctx.ghost.remove();
+        if (ctx.originEl) ctx.originEl.classList.remove("dragging-origin");
+
+        if (!cancelled && ctx.moved) {
+          const hit = squareFromPoint(e.clientX, e.clientY);
+          if (hit && (hit.r !== ctx.from.r || hit.c !== ctx.from.c)) {
+            handleStepMove(ctx.from, { r: hit.r, c: hit.c });
+          }
+        }
+      }
+
+      boardEl.addEventListener("pointerup", (e) => endDrag(e, false));
+      boardEl.addEventListener("pointercancel", (e) => endDrag(e, true));
+
+      function undo() {
+        if (activeChain || state.history.length === 0) return;
+        clearTimeout(botTimer);
+        S.stopConfetti(confettiCanvas);
+        victoryModal.classList.remove("open");
+        hintMove = null;
+        selected = null;
+
+        let snap = state.history.pop();
+        // Against bot, undo back to white's turn
+        if (state.mode !== "2p" && snap.turn === "b" && state.history.length > 0) {
+          snap = state.history.pop();
+        }
+        state.board = snap.board;
+        state.turn = snap.turn;
+        state.moves = snap.moves;
+        state.quietPlies = snap.quietPlies;
+        state.lastMove = snap.lastMove;
+        state.winner = null;
+        saveState();
+        render();
+      }
+
+      function showHint() {
+        if (!isHumanTurn() || activeChain) return;
+        const best = chooseBestMove(state.board, state.turn, "medium");
+        if (!best) return;
+        hintMove = { from: best.from, to: best.path[0] };
+        selected = { ...best.from };
+        render();
+      }
+
+      // Controls
+      modeBtns.forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const m = btn.dataset.mode;
+          if (state.mode === m && state.moves === 0 && !state.winner) return;
+          newGame(m);
+        });
+      });
+
+      undoBtn.addEventListener("click", undo);
+      hintBtn.addEventListener("click", showHint);
+      newBtn.addEventListener("click", () => newGame(state.mode));
+      modalNewBtn.addEventListener("click", () => newGame(state.mode));
+      modalCloseBtn.addEventListener("click", () => {
+        victoryModal.classList.remove("open");
+        S.stopConfetti(confettiCanvas);
+      });
+
+      soundBtn.addEventListener("click", () => {
+        soundEnabled = !soundEnabled;
+        saveState();
+        render();
+      });
+
+      window.addEventListener("keydown", (e) => {
+        if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA")) return;
+        const k = e.key.toLowerCase();
+        if (k === "z") undo();
+        else if (k === "h") showHint();
+        else if (k === "n") newGame(state.mode);
+      });
+
+      window.addEventListener("resize", () => S.resizeConfetti(confettiCanvas));
+
+      // Init from localStorage
+      const saved = S.loadJson(STORAGE_KEY, null);
+      if (saved && saved.state && Array.isArray(saved.state.board) && saved.state.board.length === 8) {
+        state = saved.state;
+        soundEnabled = saved.soundEnabled !== false;
+        render();
+        if (!state.winner && state.mode !== "2p" && state.turn === "b") {
+          maybeTriggerBot();
+        }
+      } else {
+        newGame("medium");
+      }
+    })();
+  </script>
+</body>
+</html>

@@ -428,11 +428,107 @@
         "Tastiera: <kbd>N</kbd> nuova partita.",
       ],
     },
+    dama: {
+      icon: "◎",
+      title: "Dama Italiana",
+      goal: "Cattura o blocca tutte le pedine avversarie per vincere la partita.",
+      rules: [
+        "Si gioca sulle 32 caselle scure della damiera 8×8; muovono per primi i Bianchi.",
+        "La pedina muove e mangia solo in avanti in diagonale e non può mangiare una dama.",
+        "La dama (ottenuta sull'ultima riga) muove e mangia in tutte le 4 direzioni.",
+        "Vige la presa obbligatoria e la regola della maggioranza: devi scegliere la presa con più pezzi (a parità, con la dama e poi con più dame catturate).",
+        "Se una pedina arriva in fondo durante una presa, diventa dama e il turno termina.",
+      ],
+      controls: [
+        "Tocca una pedina e poi la casella evidenziata, oppure trascinala.",
+        "Modalità disponibili: <strong>Facile</strong>, <strong>Medio</strong>, <strong>Difficile</strong> (vs CPU) e <strong>2G</strong> locale.",
+        "Tastiera: <kbd>Z</kbd> annulla, <kbd>H</kbd> aiuto, <kbd>N</kbd> nuova partita.",
+      ],
+    },
+    scacchi: {
+      icon: "♞",
+      title: "Scacchi",
+      goal: "Dai scacco matto al Re avversario.",
+      rules: [
+        "Regole complete: arrocco, presa en passant, promozione del pedone, scacco, matto, stallo, patta (50 mosse / tripla ripetizione / materiale insufficiente).",
+        "Modalità AI: <strong>Facile</strong>, <strong>Medio</strong>, <strong>Difficile</strong>, <strong>Esperto</strong> (giochi con il Bianco).",
+        "Modalità <strong>2G</strong>: partita locale in due sullo stesso dispositivo.",
+      ],
+      controls: [
+        "Tocca un pezzo per vedere le mosse legali e poi tocca la casella di arrivo, oppure trascina il pezzo.",
+        "Usa <strong>↺</strong> per annullare e <strong>⇅</strong> per girare la scacchiera.",
+        "Tastiera: <kbd>Z</kbd> annulla, <kbd>F</kbd> gira scacchiera, <kbd>N</kbd> nuova partita.",
+      ],
+    },
   };
 
   function getCurrentGameKey() {
     const match = window.location.pathname.match(/\/giochi\/([^/]+)\.html$/i);
     return match ? match[1].toLowerCase() : null;
+  }
+
+  let helpBackdrop = null;
+  let helpKeyListenerBound = false;
+
+  function ensureHelpModal() {
+    if (helpBackdrop) return helpBackdrop;
+    const backdrop = document.createElement("div");
+    backdrop.id = "helpModal";
+    backdrop.className = "help-backdrop";
+    backdrop.setAttribute("role", "dialog");
+    backdrop.setAttribute("aria-modal", "true");
+    backdrop.setAttribute("aria-labelledby", "helpModalTitle");
+    backdrop.innerHTML = `
+      <div class="help-modal">
+        <div class="help-header">
+          <h2 class="help-title" id="helpModalTitle">
+            <span class="help-title-text"></span>
+          </h2>
+          <button type="button" class="help-close" aria-label="Chiudi">×</button>
+        </div>
+        <div class="help-body">
+          <h3>Obiettivo</h3>
+          <p class="help-goal"></p>
+          <h3>Regole</h3>
+          <ul class="help-rules"></ul>
+          <h3>Controlli</h3>
+          <ul class="help-controls"></ul>
+        </div>
+        <div class="help-footer">
+          <button type="button" class="help-ok">Ho capito</button>
+        </div>
+      </div>
+    `;
+    document.body.appendChild(backdrop);
+
+    const close = () => backdrop.classList.remove("open");
+    backdrop.querySelector(".help-close").addEventListener("click", close);
+    backdrop.querySelector(".help-ok").addEventListener("click", close);
+    backdrop.addEventListener("click", (e) => {
+      if (e.target === backdrop) close();
+    });
+    if (!helpKeyListenerBound) {
+      helpKeyListenerBound = true;
+      window.addEventListener("keydown", (e) => {
+        if (e.key === "Escape" && backdrop.classList.contains("open")) {
+          e.preventDefault();
+          close();
+        }
+      });
+    }
+    helpBackdrop = backdrop;
+    return backdrop;
+  }
+
+  function openHelp(key) {
+    const info = key ? GAME_HELP[String(key).toLowerCase()] : null;
+    if (!info) return;
+    const backdrop = ensureHelpModal();
+    backdrop.querySelector(".help-title-text").textContent = `Come si gioca: ${info.title}`;
+    backdrop.querySelector(".help-goal").textContent = info.goal;
+    backdrop.querySelector(".help-rules").innerHTML = info.rules.map((r) => `<li>${r}</li>`).join("");
+    backdrop.querySelector(".help-controls").innerHTML = info.controls.map((c) => `<li>${c}</li>`).join("");
+    backdrop.classList.add("open");
   }
 
   function initGameHelp() {
@@ -455,51 +551,7 @@
     if (soundBtn) hudRight.insertBefore(helpBtn, soundBtn);
     else hudRight.appendChild(helpBtn);
 
-    const backdrop = document.createElement("div");
-    backdrop.id = "helpModal";
-    backdrop.className = "help-backdrop";
-    backdrop.setAttribute("role", "dialog");
-    backdrop.setAttribute("aria-modal", "true");
-    backdrop.setAttribute("aria-labelledby", "helpModalTitle");
-    backdrop.innerHTML = `
-      <div class="help-modal">
-        <div class="help-header">
-          <h2 class="help-title" id="helpModalTitle">
-            <span class="help-icon" aria-hidden="true">${info.icon}</span>
-            <span>Come si gioca: ${info.title}</span>
-          </h2>
-          <button type="button" class="help-close" aria-label="Chiudi">×</button>
-        </div>
-        <div class="help-body">
-          <h3>Obiettivo</h3>
-          <p>${info.goal}</p>
-          <h3>Regole</h3>
-          <ul>${info.rules.map((r) => `<li>${r}</li>`).join("")}</ul>
-          <h3>Controlli</h3>
-          <ul>${info.controls.map((c) => `<li>${c}</li>`).join("")}</ul>
-        </div>
-        <div class="help-footer">
-          <button type="button" class="help-ok">Ho capito</button>
-        </div>
-      </div>
-    `;
-    document.body.appendChild(backdrop);
-
-    const open = () => backdrop.classList.add("open");
-    const close = () => backdrop.classList.remove("open");
-
-    helpBtn.addEventListener("click", open);
-    backdrop.querySelector(".help-close").addEventListener("click", close);
-    backdrop.querySelector(".help-ok").addEventListener("click", close);
-    backdrop.addEventListener("click", (e) => {
-      if (e.target === backdrop) close();
-    });
-    window.addEventListener("keydown", (e) => {
-      if (e.key === "Escape" && backdrop.classList.contains("open")) {
-        e.preventDefault();
-        close();
-      }
-    });
+    helpBtn.addEventListener("click", () => openHelp(key));
   }
 
   function initSharedUi() {
@@ -543,5 +595,6 @@
     stopConfetti,
     resizeConfetti,
     applyGlobalZoom,
+    openHelp,
   };
 })();

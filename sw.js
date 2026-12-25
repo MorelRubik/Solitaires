@@ -1,4 +1,4 @@
-const CACHE_NAME = "giochi-v4";
+const CACHE_NAME = "giochi-v11";
 const ASSETS = [
   "./",
   "./index.html",
@@ -17,6 +17,8 @@ const ASSETS = [
   "./giochi/2048.html",
   "./giochi/sudoku.html",
   "./giochi/memory.html",
+  "./giochi/dama.html",
+  "./giochi/scacchi.html",
 ];
 
 self.addEventListener("install", (event) => {
