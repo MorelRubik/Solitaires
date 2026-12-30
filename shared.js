@@ -1,5 +1,5 @@
 (() => {
-  const APP_VERSION = "v18";
+  const APP_VERSION = "1.18.1";
 
   const SUIT_META = {
     spades:   { symbol: "♠", color: "black" },
