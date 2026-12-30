@@ -84,6 +84,16 @@
       text-shadow: 0 4px 20px rgba(0, 0, 0, 0.45);
     }
 
+    .app-version {
+      margin-top: auto;
+      padding-top: 8px;
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      color: rgba(241, 243, 245, 0.42);
+      font-variant-numeric: tabular-nums;
+    }
+
     /* Filter Chips */
     .filter-bar {
       display: flex;
@@ -358,6 +368,28 @@
     }
     .card-memory h2 { color: #dbe4ff; }
 
+    /* Blocchi: dark slate-teal */
+    .card-blocchi {
+      background: radial-gradient(circle at 50% 18%, #1f5c63 0%, #13363c 58%, #0a1b1f 100%);
+      border-color: rgba(86, 214, 202, 0.32);
+    }
+    .card-blocchi:hover {
+      border-color: #56d6ca;
+      box-shadow: 0 14px 32px rgba(0, 0, 0, 0.48), 0 0 0 1px rgba(86, 214, 202, 0.46);
+    }
+    .card-blocchi h2 { color: #c3fae8; }
+
+    /* Gemme: deep sapphire-violet */
+    .card-gemme {
+      background: radial-gradient(circle at 50% 18%, #2b4e8f 0%, #172d58 58%, #0c1730 100%);
+      border-color: rgba(116, 192, 252, 0.34);
+    }
+    .card-gemme:hover {
+      border-color: #74c0fc;
+      box-shadow: 0 14px 32px rgba(0, 0, 0, 0.48), 0 0 0 1px rgba(116, 192, 252, 0.48);
+    }
+    .card-gemme h2 { color: #d0ebff; }
+
     /* =========================================
        GROUP 3 — TAVOLO (shades of walnut / amber)
        ========================================= */
@@ -622,6 +654,63 @@
       transition: transform 0.16s ease;
     }
     .card-memory:hover .emblem-memory { transform: scale(1.05); }
+
+    .emblem-blocchi {
+      width: 66px;
+      height: 66px;
+      padding: 7px;
+      border-radius: 14px;
+      background: #111320;
+      border: 1px solid rgba(167, 243, 235, 0.28);
+      box-shadow: 0 6px 14px rgba(0, 0, 0, 0.34);
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      grid-template-rows: repeat(3, 1fr);
+      gap: 3px;
+      transition: transform 0.16s ease;
+    }
+    .card-blocchi:hover .emblem-blocchi { transform: scale(1.05); }
+    .bl-b {
+      border-radius: 5px;
+      position: relative;
+      display: grid;
+      place-items: center;
+    }
+    .bl-b::after {
+      content: "";
+      width: 4px;
+      height: 4px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.55);
+    }
+    .bl-c { background: #ee6c85; }
+    .bl-t { background: #2ec4b6; }
+    .bl-a { background: #f4d35e; }
+
+    .emblem-gemme {
+      width: 66px;
+      height: 66px;
+      padding: 6px;
+      border-radius: 12px;
+      background: rgba(8, 15, 32, 0.68);
+      border: 1px solid rgba(116, 192, 252, 0.32);
+      box-shadow: 0 6px 14px rgba(0, 0, 0, 0.36);
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      place-items: center;
+      gap: 4px;
+      transition: transform 0.16s ease;
+    }
+    .card-gemme:hover .emblem-gemme { transform: scale(1.05); }
+    .gm-dot {
+      width: 20px;
+      height: 20px;
+      box-shadow: inset 0 2px 4px rgba(255,255,255,0.45), 0 2px 5px rgba(0,0,0,0.35);
+    }
+    .gm-ruby { background: linear-gradient(135deg, #ff8787, #e03131); clip-path: polygon(50% 0%, 95% 28%, 95% 72%, 50% 100%, 5% 72%, 5% 28%); }
+    .gm-sapphire { background: linear-gradient(135deg, #74c0fc, #1971c2); clip-path: polygon(50% 0%, 100% 50%, 50% 100%, 0% 50%); }
+    .gm-emerald { background: linear-gradient(135deg, #63e6be, #099268); clip-path: polygon(28% 5%, 72% 5%, 95% 28%, 95% 72%, 72% 95%, 28% 95%, 5% 72%, 5% 28%); }
+    .gm-amber { background: linear-gradient(135deg, #ffe066, #f08c00); clip-path: polygon(50% 4%, 98% 94%, 2% 94%); }
     .mem-tile {
       height: 29px;
       border-radius: 6px;
@@ -723,7 +812,7 @@
 
     <nav class="filter-bar" aria-label="Filtra giochi per categoria">
       <button type="button" class="filter-chip active" data-filter="all">
-        Tutti <span class="count">11</span>
+        Tutti <span class="count">13</span>
       </button>
       <button type="button" class="filter-chip" data-filter="carte">
         <span class="dot" style="background:#38d9a9"></span>
@@ -731,7 +820,7 @@
       </button>
       <button type="button" class="filter-chip" data-filter="puzzle">
         <span class="dot" style="background:#4dabf7"></span>
-        Puzzle <span class="count">4</span>
+        Puzzle <span class="count">6</span>
       </button>
       <button type="button" class="filter-chip" data-filter="tavolo">
         <span class="dot" style="background:#e8b86d"></span>
@@ -853,6 +942,29 @@
         <p>Gira tessere e trova tutte le coppie.</p>
       </a>
 
+      <a class="game-card card-blocchi" data-group="puzzle" data-help="blocchi" href="giochi/blocchi.html">
+        <button type="button" class="card-help" aria-label="Regole Blocchi" title="Regole">?</button>
+        <div class="emblem-blocchi" aria-hidden="true">
+          <span></span><span class="bl-b bl-c"></span><span></span>
+          <span class="bl-b bl-c"></span><span class="bl-b bl-c"></span><span class="bl-b bl-c"></span>
+          <span class="bl-b bl-t"></span><span class="bl-b bl-t"></span><span class="bl-b bl-a"></span>
+        </div>
+        <h2>Blocchi</h2>
+        <p>Incastra i blocchi e svuota le righe.</p>
+      </a>
+
+      <a class="game-card card-gemme" data-group="puzzle" data-help="gemme" href="giochi/gemme.html">
+        <button type="button" class="card-help" aria-label="Regole Gemme" title="Regole">?</button>
+        <div class="emblem-gemme" aria-hidden="true">
+          <span class="gm-dot gm-ruby"></span>
+          <span class="gm-dot gm-sapphire"></span>
+          <span class="gm-dot gm-emerald"></span>
+          <span class="gm-dot gm-amber"></span>
+        </div>
+        <h2>Gemme</h2>
+        <p>Allinea 3+ gemme in 2:00 o 30 mosse.</p>
+      </a>
+
       <!-- TAVOLO (legno / ambra) -->
       <a class="game-card card-dama" data-group="tavolo" data-help="dama" href="giochi/dama.html">
         <button type="button" class="card-help" aria-label="Regole Dama" title="Regole">?</button>
@@ -878,6 +990,8 @@
         <p>Classici 8×8. 4 livelli AI o 2G.</p>
       </a>
     </section>
+
+    <footer class="app-version" id="appVersion" aria-label="Versione app"></footer>
   </main>
 
   <script src="shared.js"></script>
@@ -912,6 +1026,11 @@
           }
         });
       });
+
+      const versionEl = document.getElementById("appVersion");
+      if (versionEl && window.Solitari.VERSION) {
+        versionEl.textContent = `Versione ${window.Solitari.VERSION}`;
+      }
 
       applyFilter(window.Solitari.loadJson(FILTER_KEY, "all"));
     })();

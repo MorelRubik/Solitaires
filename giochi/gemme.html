@@ -1,0 +1,1433 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#10131a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Giochi" />
+  <link rel="manifest" href="../manifest.json" />
+  <link rel="apple-touch-icon" href="../icons/apple-touch-icon.png" />
+  <title>Gemme</title>
+  <link rel="stylesheet" href="../shared.css" />
+  <style>
+    :root {
+      --gold: #74c0fc;
+      --gold-dim: rgba(116, 192, 252, 0.35);
+      --glass: rgba(11, 18, 34, 0.66);
+      --glass-border: rgba(165, 216, 255, 0.16);
+      --cell-size: 56px;
+      --board-gap: 4px;
+      --board-pad: 10px;
+    }
+
+    body {
+      background:
+        radial-gradient(circle at 18% 18%, rgba(59, 130, 246, 0.18) 0%, transparent 44%),
+        radial-gradient(circle at 82% 80%, rgba(168, 85, 247, 0.16) 0%, transparent 46%),
+        radial-gradient(circle at 50% 50%, rgba(14, 165, 233, 0.08) 0%, transparent 60%),
+        linear-gradient(160deg, #0d1324 0%, #131b31 52%, #0a0f1d 100%);
+    }
+
+    .brand-icon {
+      background: linear-gradient(145deg, #1d3557, #0f1d36);
+      border-color: var(--gold-dim);
+      color: var(--gold);
+    }
+
+    .mode-btn.active {
+      background: #74c0fc;
+      color: #0b1628;
+    }
+
+    .btn-primary {
+      background: linear-gradient(180deg, #74c0fc, #339af0);
+      color: #081526;
+      border-color: rgba(208, 235, 255, 0.55);
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background: linear-gradient(180deg, #a5d8ff, #4dabf7);
+    }
+
+    .table-wrap {
+      justify-content: center;
+      padding: 12px 14px max(22px, env(safe-area-inset-bottom));
+    }
+
+    .board-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      max-width: 100%;
+    }
+
+    .board-frame {
+      position: relative;
+      padding: var(--board-pad);
+      border-radius: 18px;
+      background: linear-gradient(180deg, rgba(20, 30, 52, 0.92), rgba(11, 17, 32, 0.96));
+      border: 1px solid rgba(165, 216, 255, 0.22);
+      box-shadow:
+        0 20px 50px rgba(0, 0, 0, 0.55),
+        inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    }
+
+    .board {
+      position: relative;
+      width: calc(var(--cell-size) * 8 + var(--board-gap) * 7);
+      height: calc(var(--cell-size) * 8 + var(--board-gap) * 7);
+      touch-action: none;
+      overflow: hidden;
+      border-radius: 12px;
+    }
+
+    .cells-bg {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      grid-template-columns: repeat(8, var(--cell-size));
+      grid-template-rows: repeat(8, var(--cell-size));
+      gap: var(--board-gap);
+      pointer-events: none;
+    }
+
+    .cell-bg {
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.038);
+      border: 1px solid rgba(255, 255, 255, 0.045);
+      transition: background 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .cell-bg.alt {
+      background: rgba(255, 255, 255, 0.068);
+    }
+
+    .cell-bg.selected {
+      background: rgba(116, 192, 252, 0.2);
+      border-color: rgba(165, 216, 255, 0.72);
+      box-shadow: inset 0 0 12px rgba(116, 192, 252, 0.35);
+    }
+
+    .cell-bg.hint {
+      background: rgba(255, 224, 102, 0.16);
+      border-color: rgba(255, 224, 102, 0.85);
+      box-shadow: inset 0 0 14px rgba(255, 224, 102, 0.38);
+      animation: hintCellPulse 1.1s ease-in-out infinite;
+    }
+
+    @keyframes hintCellPulse {
+      0%, 100% {
+        background: rgba(255, 224, 102, 0.12);
+        border-color: rgba(255, 224, 102, 0.55);
+      }
+      50% {
+        background: rgba(255, 224, 102, 0.26);
+        border-color: rgba(255, 236, 153, 0.98);
+      }
+    }
+
+    .gems-layer {
+      position: absolute;
+      inset: 0;
+    }
+
+    .gem-tile {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: var(--cell-size);
+      height: var(--cell-size);
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      touch-action: none;
+      will-change: transform, opacity;
+      transition: transform 0.24s cubic-bezier(0.22, 0.9, 0.35, 1), opacity 0.18s ease;
+    }
+
+    .gem-tile.no-anim {
+      transition: none !important;
+    }
+
+    .gem-tile.swapping {
+      transition: transform 0.17s cubic-bezier(0.3, 0.85, 0.35, 1);
+      z-index: 6;
+    }
+
+    .gem-tile.falling {
+      transition: transform 0.28s cubic-bezier(0.22, 0.92, 0.36, 1.04);
+    }
+
+    .gem-tile .gem-inner {
+      width: 84%;
+      height: 84%;
+      display: grid;
+      place-items: center;
+      transition: transform 0.14s ease, filter 0.16s ease;
+      filter: drop-shadow(0 4px 7px rgba(0, 0, 0, 0.42));
+      pointer-events: none;
+    }
+
+    .gem-tile svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .gem-tile.selected {
+      z-index: 8;
+    }
+
+    .gem-tile.selected .gem-inner {
+      transform: scale(1.12);
+      filter: drop-shadow(0 0 10px rgba(165, 216, 255, 0.9)) drop-shadow(0 5px 10px rgba(0, 0, 0, 0.45));
+    }
+
+    .gem-tile.hint {
+      z-index: 9;
+    }
+
+    .gem-tile.hint .gem-inner {
+      filter: drop-shadow(0 0 12px rgba(255, 224, 102, 0.95)) drop-shadow(0 4px 8px rgba(0, 0, 0, 0.45));
+    }
+
+    .gem-tile.clearing .gem-inner {
+      transform: scale(0.08) rotate(22deg);
+      opacity: 0;
+      transition: transform 0.22s ease-in, opacity 0.2s ease-in;
+    }
+
+    .board-frame.shuffling {
+      animation: boardShuffle 0.45s ease;
+    }
+
+    @keyframes boardShuffle {
+      0% { transform: scale(1); filter: brightness(1); }
+      45% { transform: scale(0.975); filter: brightness(1.22); }
+      100% { transform: scale(1); filter: brightness(1); }
+    }
+
+    .fx-layer {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      overflow: hidden;
+      z-index: 20;
+    }
+
+    .score-pop {
+      position: absolute;
+      transform: translate(-50%, -50%);
+      font-weight: 900;
+      font-size: clamp(14px, 2.2vw, 20px);
+      color: #fff;
+      text-shadow: 0 2px 10px rgba(0, 0, 0, 0.78), 0 0 16px rgba(116, 192, 252, 0.65);
+      white-space: nowrap;
+      letter-spacing: 0.02em;
+      animation: popFloat 0.95s cubic-bezier(0.18, 0.85, 0.3, 1) forwards;
+    }
+
+    .score-pop.chain {
+      color: #ffe066;
+      font-size: clamp(16px, 2.5vw, 23px);
+      text-shadow: 0 2px 12px rgba(0, 0, 0, 0.85), 0 0 18px rgba(255, 212, 59, 0.75);
+    }
+
+    @keyframes popFloat {
+      0% {
+        opacity: 0;
+        transform: translate(-50%, -30%) scale(0.7);
+      }
+      18% {
+        opacity: 1;
+        transform: translate(-50%, -55%) scale(1.12);
+      }
+      100% {
+        opacity: 0;
+        transform: translate(-50%, -145%) scale(0.95);
+      }
+    }
+
+    .spark {
+      position: absolute;
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      transform: translate(-50%, -50%);
+      animation: sparkFly 0.42s ease-out forwards;
+    }
+
+    @keyframes sparkFly {
+      0% {
+        opacity: 1;
+        transform: translate(-50%, -50%) scale(1);
+      }
+      100% {
+        opacity: 0;
+        transform: translate(calc(-50% + var(--sx)), calc(-50% + var(--sy))) scale(0.2);
+      }
+    }
+
+    .chain-banner {
+      min-height: 22px;
+      font-size: 13px;
+      font-weight: 800;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: rgba(255, 224, 102, 0.95);
+      text-shadow: 0 2px 10px rgba(0, 0, 0, 0.5);
+      opacity: 0;
+      transform: translateY(4px);
+      transition: opacity 0.2s ease, transform 0.2s ease;
+    }
+
+    .chain-banner.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .stat.warn .stat-value {
+      color: #ff8787;
+      animation: statPulse 0.8s ease-in-out infinite;
+    }
+
+    @keyframes statPulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.72; transform: scale(1.06); }
+    }
+
+    .modal {
+      background: linear-gradient(180deg, #1b2d52, #0d172e);
+      border-color: var(--gold-dim);
+    }
+
+    @media (max-width: 640px) {
+      .hud-center {
+        order: 3;
+        width: 100%;
+        justify-content: center;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header class="hud">
+      <div class="hud-left">
+        <a class="btn btn-icon" href="../index.html" aria-label="Menu" title="Menu">←</a>
+        <div class="brand">
+          <span class="brand-icon" aria-hidden="true">◆</span>
+          <span class="brand-text">GEMME</span>
+        </div>
+        <div class="mode-switch" role="group" aria-label="Modalità di gioco">
+          <button type="button" class="mode-btn active" data-mode="tempo">Tempo</button>
+          <button type="button" class="mode-btn" data-mode="mosse">30 Mosse</button>
+        </div>
+      </div>
+
+      <div class="hud-center">
+        <div class="stat">
+          <span class="stat-label">Punti</span>
+          <span class="stat-value" id="scoreVal">0</span>
+        </div>
+        <div class="stat">
+          <span class="stat-label">Record</span>
+          <span class="stat-value" id="bestVal">0</span>
+        </div>
+        <div class="stat" id="limitStat">
+          <span class="stat-label" id="limitLabel">Tempo</span>
+          <span class="stat-value" id="limitVal">02:00</span>
+        </div>
+      </div>
+
+      <div class="hud-right">
+        <button type="button" class="btn btn-primary" id="newGameBtn">Nuova</button>
+        <button type="button" class="btn btn-icon" id="soundBtn" aria-label="Audio" title="Audio">🔊</button>
+      </div>
+    </header>
+
+    <main class="table-wrap">
+      <div class="board-wrap">
+        <div class="board-frame" id="boardFrame">
+          <div class="board" id="board" aria-label="Griglia Gemme 8 per 8">
+            <div class="cells-bg" id="cellsBg"></div>
+            <div class="gems-layer" id="gemsLayer"></div>
+            <div class="fx-layer" id="fxLayer"></div>
+          </div>
+        </div>
+        <div class="chain-banner" id="chainBanner" aria-live="polite"></div>
+      </div>
+    </main>
+  </div>
+
+  <canvas id="confettiCanvas"></canvas>
+
+  <div class="modal-backdrop" id="victoryModal" role="dialog" aria-modal="true" aria-labelledby="endTitle">
+    <div class="modal">
+      <div class="modal-crown" id="endIcon">◆</div>
+      <h2 id="endTitle">Partita finita</h2>
+      <p id="endSubtitle">Ottimo risultato!</p>
+      <div class="modal-stats">
+        <div class="modal-stat">
+          <strong id="endScore">0</strong>
+          <span>Punti</span>
+        </div>
+        <div class="modal-stat">
+          <strong id="endBest">0</strong>
+          <span>Record</span>
+        </div>
+        <div class="modal-stat">
+          <strong id="endChain">×1</strong>
+          <span>Max catena</span>
+        </div>
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-primary" id="playAgainBtn">Nuova partita</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="../shared.js"></script>
+  <script>
+    (() => {
+      const STORAGE_KEY = "solitari_gemme_v2";
+      const SIZE = 8;
+      const COLOR_COUNT = 6;
+      const TEMPO_SECONDS = 120;
+      const MOSSE_LIMIT = 30;
+      const VALID_MODES = ["tempo", "mosse"];
+      const HINT_DELAY = 5000;
+      const SWAP_MS = 170;
+      const CLEAR_MS = 230;
+      const FALL_MS = 270;
+
+      // 7 gemme distinte per colore e forma (accessibili anche ai daltonici)
+      const GEMS = [
+        {
+          name: "Rubino",
+          color: "#ff5c77",
+          svg: `<svg viewBox="0 0 64 64" aria-hidden="true">
+            <defs>
+              <linearGradient id="g0" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="#ff99aa"/>
+                <stop offset="45%" stop-color="#f03e5e"/>
+                <stop offset="100%" stop-color="#8a122b"/>
+              </linearGradient>
+            </defs>
+            <polygon points="32,5 55,20 55,44 32,59 9,44 9,20" fill="url(#g0)" stroke="#ffd6de" stroke-width="2"/>
+            <polygon points="32,14 45,23 45,41 32,50 19,41 19,23" fill="rgba(255,255,255,0.18)"/>
+            <polygon points="32,5 45,23 32,14 19,23" fill="rgba(255,255,255,0.42)"/>
+            <polygon points="32,50 45,41 55,44 32,59" fill="rgba(0,0,0,0.22)"/>
+          </svg>`
+        },
+        {
+          name: "Zaffiro",
+          color: "#4dabf7",
+          svg: `<svg viewBox="0 0 64 64" aria-hidden="true">
+            <defs>
+              <linearGradient id="g1" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="#a5d8ff"/>
+                <stop offset="45%" stop-color="#228be6"/>
+                <stop offset="100%" stop-color="#0b3a75"/>
+              </linearGradient>
+            </defs>
+            <polygon points="32,4 56,32 32,60 8,32" fill="url(#g1)" stroke="#d0ebff" stroke-width="2"/>
+            <polygon points="32,14 45,32 32,50 19,32" fill="rgba(255,255,255,0.2)"/>
+            <polygon points="32,4 45,32 32,14 19,32" fill="rgba(255,255,255,0.45)"/>
+            <polygon points="32,50 45,32 56,32 32,60" fill="rgba(0,0,0,0.22)"/>
+          </svg>`
+        },
+        {
+          name: "Smeraldo",
+          color: "#40c057",
+          svg: `<svg viewBox="0 0 64 64" aria-hidden="true">
+            <defs>
+              <linearGradient id="g2" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="#96f2d7"/>
+                <stop offset="45%" stop-color="#20c997"/>
+                <stop offset="100%" stop-color="#095c44"/>
+              </linearGradient>
+            </defs>
+            <polygon points="18,6 46,6 58,18 58,46 46,58 18,58 6,46 6,18" fill="url(#g2)" stroke="#c3fae8" stroke-width="2"/>
+            <rect x="17" y="17" width="30" height="30" rx="4" fill="rgba(255,255,255,0.18)"/>
+            <polygon points="18,6 46,6 47,17 17,17" fill="rgba(255,255,255,0.42)"/>
+            <polygon points="17,47 47,47 46,58 18,58" fill="rgba(0,0,0,0.22)"/>
+          </svg>`
+        },
+        {
+          name: "Ambra",
+          color: "#fcc419",
+          svg: `<svg viewBox="0 0 64 64" aria-hidden="true">
+            <defs>
+              <linearGradient id="g3" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="#fff3bf"/>
+                <stop offset="45%" stop-color="#fab005"/>
+                <stop offset="100%" stop-color="#9c5700"/>
+              </linearGradient>
+            </defs>
+            <polygon points="32,6 58,52 6,52" fill="url(#g3)" stroke="#fff9db" stroke-width="2" stroke-linejoin="round"/>
+            <polygon points="32,19 46,45 18,45" fill="rgba(255,255,255,0.22)"/>
+            <polygon points="32,6 46,45 32,19 18,45" fill="rgba(255,255,255,0.38)"/>
+          </svg>`
+        },
+        {
+          name: "Ametista",
+          color: "#be4bdb",
+          svg: `<svg viewBox="0 0 64 64" aria-hidden="true">
+            <defs>
+              <linearGradient id="g4" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="#eebefa"/>
+                <stop offset="45%" stop-color="#ae3ec9"/>
+                <stop offset="100%" stop-color="#4e1166"/>
+              </linearGradient>
+            </defs>
+            <polygon points="32,5 58,24 48,57 16,57 6,24" fill="url(#g4)" stroke="#f3d9fa" stroke-width="2" stroke-linejoin="round"/>
+            <polygon points="32,15 47,27 41,47 23,47 17,27" fill="rgba(255,255,255,0.2)"/>
+            <polygon points="32,5 47,27 32,15 17,27" fill="rgba(255,255,255,0.42)"/>
+          </svg>`
+        },
+        {
+          name: "Quarzo",
+          color: "#22b8cf",
+          svg: `<svg viewBox="0 0 64 64" aria-hidden="true">
+            <defs>
+              <linearGradient id="g5" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="#c5f6fa"/>
+                <stop offset="45%" stop-color="#15aabf"/>
+                <stop offset="100%" stop-color="#065363"/>
+              </linearGradient>
+            </defs>
+            <circle cx="32" cy="32" r="25" fill="url(#g5)" stroke="#e3fafc" stroke-width="2"/>
+            <polygon points="32,12 48,32 32,52 16,32" fill="rgba(255,255,255,0.22)"/>
+            <ellipse cx="24" cy="21" rx="8" ry="4.5" transform="rotate(-28 24 21)" fill="rgba(255,255,255,0.52)"/>
+          </svg>`
+        },
+        {
+          name: "Opale",
+          color: "#f783ac",
+          svg: `<svg viewBox="0 0 64 64" aria-hidden="true">
+            <defs>
+              <linearGradient id="g6" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="#ffdeeb"/>
+                <stop offset="45%" stop-color="#e64980"/>
+                <stop offset="100%" stop-color="#7d153e"/>
+              </linearGradient>
+            </defs>
+            <polygon points="32,6 40,22 58,24 44,36 48,54 32,45 16,54 20,36 6,24 24,22" fill="url(#g6)" stroke="#fff0f6" stroke-width="1.8" stroke-linejoin="round"/>
+            <polygon points="32,15 38,26 50,27 40,35 43,47 32,40 21,47 24,35 14,27 26,26" fill="rgba(255,255,255,0.22)"/>
+          </svg>`
+        }
+      ];
+
+      const boardFrame = document.getElementById("boardFrame");
+      const boardEl = document.getElementById("board");
+      const cellsBgEl = document.getElementById("cellsBg");
+      const gemsLayerEl = document.getElementById("gemsLayer");
+      const fxLayerEl = document.getElementById("fxLayer");
+      const scoreVal = document.getElementById("scoreVal");
+      const bestVal = document.getElementById("bestVal");
+      const limitStat = document.getElementById("limitStat");
+      const limitLabel = document.getElementById("limitLabel");
+      const limitVal = document.getElementById("limitVal");
+      const chainBanner = document.getElementById("chainBanner");
+      const newGameBtn = document.getElementById("newGameBtn");
+      const soundBtn = document.getElementById("soundBtn");
+      const toastEl = document.getElementById("toast");
+      const modeBtns = Array.from(document.querySelectorAll(".mode-btn"));
+      const endModal = document.getElementById("victoryModal");
+      const endIcon = document.getElementById("endIcon");
+      const endTitle = document.getElementById("endTitle");
+      const endSubtitle = document.getElementById("endSubtitle");
+      const endScore = document.getElementById("endScore");
+      const endBest = document.getElementById("endBest");
+      const endChain = document.getElementById("endChain");
+      const playAgainBtn = document.getElementById("playAgainBtn");
+      const confettiCanvas = document.getElementById("confettiCanvas");
+
+      let bgCells = [];
+      let state = {
+        mode: "tempo",
+        score: 0,
+        bestByMode: { tempo: 0, mosse: 0 },
+        timeLeft: TEMPO_SECONDS,
+        timerStarted: false,
+        movesLeft: MOSSE_LIMIT,
+        bestChain: 1,
+        gameOver: false,
+        sound: true,
+        grid: null
+      };
+
+      let grid = []; // 8x8 di { id, type, el }
+      let nextId = 1;
+      let cellSize = 56;
+      let boardGap = 4;
+      let busy = false;
+      let selected = null; // { r, c }
+      let hintTimer = null;
+      let hintActive = null; // { r1, c1, r2, c2, anims: [] }
+      let bannerTimer = null;
+      let countdownTimer = null;
+      let pendingGameOver = false;
+      let roundStartBest = 0;
+
+      // Drag pointer state
+      let drag = null; // { pointerId, r, c, startX, startY, fired }
+
+      const sfx = window.Solitari.createSfx(() => state.sound);
+
+      function loadState() {
+        const saved = window.Solitari.loadJson(STORAGE_KEY, null);
+        if (!saved) return;
+        if (VALID_MODES.includes(saved.mode)) state.mode = saved.mode;
+        if (Number.isFinite(saved.score) && saved.score >= 0) state.score = saved.score;
+        if (saved.bestByMode && typeof saved.bestByMode === "object") {
+          VALID_MODES.forEach((k) => {
+            const v = Number(saved.bestByMode[k]);
+            if (Number.isFinite(v) && v >= 0) state.bestByMode[k] = v;
+          });
+        }
+        if (Number.isFinite(saved.timeLeft) && saved.timeLeft >= 0) state.timeLeft = saved.timeLeft;
+        if (typeof saved.timerStarted === "boolean") state.timerStarted = saved.timerStarted;
+        if (Number.isFinite(saved.movesLeft) && saved.movesLeft >= 0) state.movesLeft = saved.movesLeft;
+        if (Number.isFinite(saved.bestChain) && saved.bestChain >= 1) state.bestChain = saved.bestChain;
+        if (typeof saved.gameOver === "boolean") state.gameOver = saved.gameOver;
+        if (typeof saved.sound === "boolean") state.sound = saved.sound;
+        if (
+          Array.isArray(saved.grid) &&
+          saved.grid.length === SIZE &&
+          saved.grid.every((row) => Array.isArray(row) && row.length === SIZE)
+        ) {
+          const valid = saved.grid.every((row) =>
+            row.every((t) => Number.isInteger(t) && t >= 0 && t < COLOR_COUNT)
+          );
+          if (valid) state.grid = saved.grid;
+        }
+      }
+
+      function saveState() {
+        state.grid = grid.map((row) => row.map((cell) => (cell ? cell.type : 0)));
+        window.Solitari.saveJson(STORAGE_KEY, state);
+      }
+
+      function buildBgCells() {
+        cellsBgEl.innerHTML = "";
+        bgCells = [];
+        for (let r = 0; r < SIZE; r++) {
+          const row = [];
+          for (let c = 0; c < SIZE; c++) {
+            const div = document.createElement("div");
+            div.className = "cell-bg" + ((r + c) % 2 ? " alt" : "");
+            cellsBgEl.appendChild(div);
+            row.push(div);
+          }
+          bgCells.push(row);
+        }
+      }
+
+      function updateSizes() {
+        const hud = document.querySelector(".hud");
+        const hudH = hud ? hud.getBoundingClientRect().height : 58;
+        const availW = window.innerWidth - 44;
+        const availH = window.innerHeight - hudH - 84;
+        const raw = Math.min(availW, availH, 560);
+        boardGap = raw < 360 ? 3 : 4;
+        const pad = raw < 360 ? 7 : 10;
+        cellSize = Math.max(32, Math.floor((raw - pad * 2 - boardGap * (SIZE - 1)) / SIZE));
+        document.documentElement.style.setProperty("--cell-size", `${cellSize}px`);
+        document.documentElement.style.setProperty("--board-gap", `${boardGap}px`);
+        document.documentElement.style.setProperty("--board-pad", `${pad}px`);
+        positionAllGems(true);
+      }
+
+      function cellPos(r, c) {
+        return {
+          x: c * (cellSize + boardGap),
+          y: r * (cellSize + boardGap)
+        };
+      }
+
+      function setGemTransform(gem, r, c) {
+        if (!gem || !gem.el) return;
+        const { x, y } = cellPos(r, c);
+        gem.el.style.transform = `translate3d(${x}px, ${y}px, 0)`;
+      }
+
+      function positionAllGems(instant = false) {
+        for (let r = 0; r < SIZE; r++) {
+          for (let c = 0; c < SIZE; c++) {
+            const g = grid[r] && grid[r][c];
+            if (!g || !g.el) continue;
+            if (instant) g.el.classList.add("no-anim");
+            setGemTransform(g, r, c);
+            if (instant) {
+              void g.el.offsetWidth;
+              g.el.classList.remove("no-anim");
+            }
+          }
+        }
+      }
+
+      function createGemElement(type) {
+        const el = document.createElement("div");
+        el.className = "gem-tile";
+        el.innerHTML = `<div class="gem-inner">${GEMS[type].svg}</div>`;
+        return el;
+      }
+
+      function makeGem(type, r, c, spawnRow = r) {
+        const el = createGemElement(type);
+        const gem = { id: nextId++, type, el };
+        el.dataset.gemId = String(gem.id);
+        gemsLayerEl.appendChild(el);
+        if (spawnRow !== r) {
+          el.classList.add("no-anim");
+          setGemTransform(gem, spawnRow, c);
+          void el.offsetWidth;
+          el.classList.remove("no-anim");
+          el.classList.add("falling");
+          setGemTransform(gem, r, c);
+        } else {
+          el.classList.add("no-anim");
+          setGemTransform(gem, r, c);
+          void el.offsetWidth;
+          el.classList.remove("no-anim");
+        }
+        return gem;
+      }
+
+      function randomType() {
+        return Math.floor(Math.random() * COLOR_COUNT);
+      }
+
+      function generateTypeGrid() {
+        const g = Array.from({ length: SIZE }, () => Array(SIZE).fill(0));
+        for (let r = 0; r < SIZE; r++) {
+          for (let c = 0; c < SIZE; c++) {
+            let t;
+            let tries = 0;
+            do {
+              t = randomType();
+              tries++;
+            } while (
+              tries < 30 &&
+              ((c >= 2 && g[r][c - 1] === t && g[r][c - 2] === t) ||
+                (r >= 2 && g[r - 1][c] === t && g[r - 2][c] === t))
+            );
+            g[r][c] = t;
+          }
+        }
+        return g;
+      }
+
+      function renderNewGrid(typesGrid) {
+        gemsLayerEl.innerHTML = "";
+        grid = Array.from({ length: SIZE }, (_, r) =>
+          Array.from({ length: SIZE }, (_, c) => makeGem(typesGrid[r][c], r, c, r))
+        );
+      }
+
+      function stopCountdown() {
+        if (countdownTimer) {
+          clearInterval(countdownTimer);
+          countdownTimer = null;
+        }
+      }
+
+      function startCountdown() {
+        if (state.mode !== "tempo" || state.gameOver || !state.timerStarted || countdownTimer) return;
+        countdownTimer = setInterval(() => {
+          if (document.hidden || state.gameOver || state.mode !== "tempo") return;
+          state.timeLeft = Math.max(0, state.timeLeft - 1);
+          updateHud(1);
+          saveState();
+          if (state.timeLeft <= 0) {
+            stopCountdown();
+            if (busy) {
+              pendingGameOver = true;
+            } else {
+              triggerGameOver("Tempo scaduto!");
+            }
+          }
+        }, 1000);
+      }
+
+      function triggerGameOver(reason) {
+        if (state.gameOver) return;
+        state.gameOver = true;
+        pendingGameOver = false;
+        stopCountdown();
+        clearHint();
+        clearSelection();
+        const isRecord = state.score > 0 && state.score > roundStartBest;
+        const best = state.bestByMode[state.mode] || 0;
+        if (state.score > best) state.bestByMode[state.mode] = state.score;
+        updateHud(1);
+        saveState();
+
+        endIcon.textContent = isRecord ? "🏆" : "◆";
+        endTitle.textContent = isRecord ? "Nuovo record!" : reason;
+        endSubtitle.textContent =
+          state.mode === "tempo"
+            ? isRecord
+              ? "Record battuto in 2:00!"
+              : "Riprova per superare il record."
+            : isRecord
+              ? "Record battuto in 30 mosse!"
+              : "Mosse terminate.";
+        endScore.textContent = state.score.toLocaleString("it-IT");
+        endBest.textContent = (state.bestByMode[state.mode] || 0).toLocaleString("it-IT");
+        endChain.textContent = `×${state.bestChain}`;
+        endModal.classList.add("open");
+
+        if (isRecord) {
+          sfx.win();
+          window.Solitari.startConfetti(confettiCanvas);
+        } else {
+          sfx.complete();
+        }
+      }
+
+      function closeEndModal() {
+        endModal.classList.remove("open");
+        window.Solitari.stopConfetti(confettiCanvas);
+      }
+
+      function updateHud(chain = 1) {
+        const best = state.bestByMode[state.mode] || 0;
+        if (state.score > best) {
+          state.bestByMode[state.mode] = state.score;
+        }
+        scoreVal.textContent = state.score.toLocaleString("it-IT");
+        bestVal.textContent = (state.bestByMode[state.mode] || 0).toLocaleString("it-IT");
+        if (state.mode === "tempo") {
+          limitLabel.textContent = "Tempo";
+          limitVal.textContent = window.Solitari.formatTime(state.timeLeft);
+          limitStat.classList.toggle("warn", !state.gameOver && state.timerStarted && state.timeLeft <= 15);
+        } else {
+          limitLabel.textContent = "Mosse";
+          limitVal.textContent = String(state.movesLeft);
+          limitStat.classList.toggle("warn", !state.gameOver && state.movesLeft <= 5);
+        }
+        soundBtn.textContent = state.sound ? "🔊" : "🔇";
+        modeBtns.forEach((btn) => {
+          btn.classList.toggle("active", btn.dataset.mode === state.mode);
+        });
+      }
+
+      function showBanner(text) {
+        if (!text) return;
+        chainBanner.textContent = text;
+        chainBanner.classList.add("show");
+        clearTimeout(bannerTimer);
+        bannerTimer = setTimeout(() => {
+          chainBanner.classList.remove("show");
+        }, 1200);
+      }
+
+      function clearSelection() {
+        if (selected) {
+          bgCells[selected.r][selected.c].classList.remove("selected");
+          const g = grid[selected.r][selected.c];
+          if (g && g.el) g.el.classList.remove("selected");
+          selected = null;
+        }
+      }
+
+      function selectCell(r, c) {
+        clearSelection();
+        selected = { r, c };
+        bgCells[r][c].classList.add("selected");
+        const g = grid[r][c];
+        if (g && g.el) g.el.classList.add("selected");
+      }
+
+      // === Hint (5 secondi inattività: evidenzia + scambia e torna) ===
+      function clearHint() {
+        if (hintTimer) {
+          clearTimeout(hintTimer);
+          hintTimer = null;
+        }
+        if (hintActive) {
+          const { r1, c1, r2, c2, anims } = hintActive;
+          anims.forEach((a) => {
+            try { a.cancel(); } catch (_) {}
+          });
+          bgCells[r1]?.[c1]?.classList.remove("hint");
+          bgCells[r2]?.[c2]?.classList.remove("hint");
+          const g1 = grid[r1]?.[c1];
+          const g2 = grid[r2]?.[c2];
+          if (g1 && g1.el) {
+            g1.el.classList.remove("hint");
+            setGemTransform(g1, r1, c1);
+          }
+          if (g2 && g2.el) {
+            g2.el.classList.remove("hint");
+            setGemTransform(g2, r2, c2);
+          }
+          hintActive = null;
+        }
+      }
+
+      function scheduleHint() {
+        clearHint();
+        if (busy || state.gameOver) return;
+        hintTimer = setTimeout(showHint, HINT_DELAY);
+      }
+
+      function showHint() {
+        hintTimer = null;
+        if (busy || state.gameOver) return;
+        const move = findValidMove();
+        if (!move) {
+          shuffleBoard();
+          return;
+        }
+        const [r1, c1, r2, c2] = move;
+        const g1 = grid[r1]?.[c1];
+        const g2 = grid[r2]?.[c2];
+        if (!g1 || !g2) return;
+
+        bgCells[r1][c1].classList.add("hint");
+        bgCells[r2][c2].classList.add("hint");
+        g1.el.classList.add("hint");
+        g2.el.classList.add("hint");
+
+        const p1 = cellPos(r1, c1);
+        const p2 = cellPos(r2, c2);
+
+        const opts = {
+          duration: 2100,
+          iterations: Infinity,
+          easing: "ease-in-out"
+        };
+
+        const anim1 = g1.el.animate(
+          [
+            { transform: `translate3d(${p1.x}px, ${p1.y}px, 0)`, offset: 0 },
+            { transform: `translate3d(${p2.x}px, ${p2.y}px, 0)`, offset: 0.24 },
+            { transform: `translate3d(${p2.x}px, ${p2.y}px, 0)`, offset: 0.42 },
+            { transform: `translate3d(${p1.x}px, ${p1.y}px, 0)`, offset: 0.66 },
+            { transform: `translate3d(${p1.x}px, ${p1.y}px, 0)`, offset: 1 }
+          ],
+          opts
+        );
+
+        const anim2 = g2.el.animate(
+          [
+            { transform: `translate3d(${p2.x}px, ${p2.y}px, 0)`, offset: 0 },
+            { transform: `translate3d(${p1.x}px, ${p1.y}px, 0)`, offset: 0.24 },
+            { transform: `translate3d(${p1.x}px, ${p1.y}px, 0)`, offset: 0.42 },
+            { transform: `translate3d(${p2.x}px, ${p2.y}px, 0)`, offset: 0.66 },
+            { transform: `translate3d(${p2.x}px, ${p2.y}px, 0)`, offset: 1 }
+          ],
+          opts
+        );
+
+        hintActive = { r1, c1, r2, c2, anims: [anim1, anim2] };
+      }
+
+      // === Match detection ===
+      function findMatchesInTypes(tGrid) {
+        const runs = [];
+        // Orizzontali
+        for (let r = 0; r < SIZE; r++) {
+          let c = 0;
+          while (c < SIZE) {
+            const t = tGrid[r][c];
+            let end = c + 1;
+            while (end < SIZE && tGrid[r][end] === t) end++;
+            if (t !== null && end - c >= 3) {
+              const cells = [];
+              for (let k = c; k < end; k++) cells.push({ r, c: k });
+              runs.push({ len: end - c, cells, dir: "h" });
+            }
+            c = end;
+          }
+        }
+        // Verticali
+        for (let c = 0; c < SIZE; c++) {
+          let r = 0;
+          while (r < SIZE) {
+            const t = tGrid[r][c];
+            let end = r + 1;
+            while (end < SIZE && tGrid[end][c] === t) end++;
+            if (t !== null && end - r >= 3) {
+              const cells = [];
+              for (let k = r; k < end; k++) cells.push({ r: k, c });
+              runs.push({ len: end - r, cells, dir: "v" });
+            }
+            r = end;
+          }
+        }
+        return runs;
+      }
+
+      function currentTypeGrid() {
+        return grid.map((row) => row.map((g) => (g ? g.type : null)));
+      }
+
+      function hasMatchAt(tGrid) {
+        for (let r = 0; r < SIZE; r++) {
+          for (let c = 0; c < SIZE; c++) {
+            const t = tGrid[r][c];
+            if (t === null) continue;
+            if (c + 2 < SIZE && tGrid[r][c + 1] === t && tGrid[r][c + 2] === t) return true;
+            if (r + 2 < SIZE && tGrid[r + 1][c] === t && tGrid[r + 2][c] === t) return true;
+          }
+        }
+        return false;
+      }
+
+      function findValidMove() {
+        const t = currentTypeGrid();
+        for (let r = 0; r < SIZE; r++) {
+          for (let c = 0; c < SIZE; c++) {
+            if (c + 1 < SIZE && t[r][c] !== t[r][c + 1]) {
+              [t[r][c], t[r][c + 1]] = [t[r][c + 1], t[r][c]];
+              if (hasMatchAt(t)) return [r, c, r, c + 1];
+              [t[r][c], t[r][c + 1]] = [t[r][c + 1], t[r][c]];
+            }
+            if (r + 1 < SIZE && t[r][c] !== t[r + 1][c]) {
+              [t[r][c], t[r + 1][c]] = [t[r + 1][c], t[r][c]];
+              if (hasMatchAt(t)) return [r, c, r + 1, c];
+              [t[r][c], t[r + 1][c]] = [t[r + 1][c], t[r][c]];
+            }
+          }
+        }
+        return null;
+      }
+
+      // === FX ===
+      function spawnSparks(r, c, color) {
+        const { x, y } = cellPos(r, c);
+        const cx = x + cellSize / 2;
+        const cy = y + cellSize / 2;
+        for (let i = 0; i < 6; i++) {
+          const angle = (Math.PI * 2 * i) / 6 + (Math.random() - 0.5) * 0.4;
+          const dist = cellSize * (0.45 + Math.random() * 0.35);
+          const s = document.createElement("div");
+          s.className = "spark";
+          s.style.left = `${cx}px`;
+          s.style.top = `${cy}px`;
+          s.style.background = color;
+          s.style.setProperty("--sx", `${Math.cos(angle) * dist}px`);
+          s.style.setProperty("--sy", `${Math.sin(angle) * dist}px`);
+          fxLayerEl.appendChild(s);
+          setTimeout(() => s.remove(), 450);
+        }
+      }
+
+      function spawnScorePop(r, c, text, isChain = false) {
+        const { x, y } = cellPos(r, c);
+        const el = document.createElement("div");
+        el.className = "score-pop" + (isChain ? " chain" : "");
+        el.style.left = `${x + cellSize / 2}px`;
+        el.style.top = `${y + cellSize / 2}px`;
+        el.textContent = text;
+        fxLayerEl.appendChild(el);
+        setTimeout(() => el.remove(), 980);
+      }
+
+      function delay(ms) {
+        return new Promise((res) => setTimeout(res, ms));
+      }
+
+      function computeStepScore(runs, chain) {
+        let base = 0;
+        let maxRun = 3;
+        for (const run of runs) {
+          if (run.len > maxRun) maxRun = run.len;
+          let mult = 1;
+          if (run.len === 4) mult = 2;
+          else if (run.len === 5) mult = 3;
+          else if (run.len >= 6) mult = 4;
+          base += run.len * 10 * mult;
+        }
+        // Bonus se più combinazioni contemporanee (es. forma L/T o doppio match)
+        const multiRunBonus = runs.length > 1 ? 1 + (runs.length - 1) * 0.25 : 1;
+        const points = Math.round(base * multiRunBonus * chain);
+        return { points, maxRun };
+      }
+
+      async function resolveBoard() {
+        let chain = 0;
+        while (true) {
+          const runs = findMatchesInTypes(currentTypeGrid());
+          if (!runs.length) break;
+
+          chain++;
+          if (chain > state.bestChain) state.bestChain = chain;
+
+          const unique = new Map();
+          let sumR = 0;
+          let sumC = 0;
+          for (const run of runs) {
+            for (const cell of run.cells) {
+              const key = `${cell.r},${cell.c}`;
+              if (!unique.has(key)) {
+                unique.set(key, cell);
+                sumR += cell.r;
+                sumC += cell.c;
+              }
+            }
+          }
+
+          const { points, maxRun } = computeStepScore(runs, chain);
+          state.score += points;
+          updateHud(chain);
+
+          const avgR = sumR / unique.size;
+          const avgC = sumC / unique.size;
+          const label = chain > 1 ? `+${points} (×${chain})` : maxRun >= 4 ? `+${points} ★` : `+${points}`;
+          spawnScorePop(avgR, avgC, label, chain > 1 || maxRun >= 4);
+
+          if (chain >= 2) {
+            showBanner(`Catena ×${chain}!`);
+            sfx.complete();
+          } else if (maxRun >= 4) {
+            showBanner(`Serie da ${maxRun}!`);
+            sfx.complete();
+          } else {
+            sfx.move();
+          }
+
+          // Anima rimozione
+          for (const { r, c } of unique.values()) {
+            const g = grid[r][c];
+            if (!g) continue;
+            spawnSparks(r, c, GEMS[g.type].color);
+            g.el.classList.add("clearing");
+          }
+          await delay(CLEAR_MS);
+
+          for (const { r, c } of unique.values()) {
+            const g = grid[r][c];
+            if (g && g.el) g.el.remove();
+            grid[r][c] = null;
+          }
+
+          // Gravità + nuovi pezzi dall'alto
+          for (let c = 0; c < SIZE; c++) {
+            let writeR = SIZE - 1;
+            for (let r = SIZE - 1; r >= 0; r--) {
+              if (grid[r][c] !== null) {
+                if (writeR !== r) {
+                  const g = grid[r][c];
+                  grid[writeR][c] = g;
+                  grid[r][c] = null;
+                  g.el.classList.add("falling");
+                  setGemTransform(g, writeR, c);
+                }
+                writeR--;
+              }
+            }
+            let spawnOffset = 1;
+            for (let r = writeR; r >= 0; r--) {
+              const gem = makeGem(randomType(), r, c, -spawnOffset);
+              grid[r][c] = gem;
+              spawnOffset++;
+            }
+          }
+
+          await delay(FALL_MS);
+          for (let r = 0; r < SIZE; r++) {
+            for (let c = 0; c < SIZE; c++) {
+              if (grid[r][c]) grid[r][c].el.classList.remove("falling");
+            }
+          }
+        }
+
+        // Controllo fine mosse → rimescolamento automatico
+        if (!findValidMove()) {
+          shuffleBoard();
+        }
+        updateHud(1);
+        saveState();
+      }
+
+      function shuffleBoard() {
+        boardFrame.classList.remove("shuffling");
+        void boardFrame.offsetWidth;
+        boardFrame.classList.add("shuffling");
+        window.Solitari.showToast(toastEl, "Nessuna mossa! Rimescolo...", 1600);
+
+        let attempts = 0;
+        let types;
+        do {
+          types = generateTypeGrid();
+          attempts++;
+        } while (attempts < 15 && !hasMoveInTypes(types));
+
+        for (let r = 0; r < SIZE; r++) {
+          for (let c = 0; c < SIZE; c++) {
+            const g = grid[r][c];
+            if (g) {
+              g.type = types[r][c];
+              g.el.innerHTML = `<div class="gem-inner">${GEMS[g.type].svg}</div>`;
+            }
+          }
+        }
+        saveState();
+        scheduleHint();
+      }
+
+      function hasMoveInTypes(t) {
+        const copy = t.map((row) => row.slice());
+        for (let r = 0; r < SIZE; r++) {
+          for (let c = 0; c < SIZE; c++) {
+            if (c + 1 < SIZE && copy[r][c] !== copy[r][c + 1]) {
+              [copy[r][c], copy[r][c + 1]] = [copy[r][c + 1], copy[r][c]];
+              if (hasMatchAt(copy)) return true;
+              [copy[r][c], copy[r][c + 1]] = [copy[r][c + 1], copy[r][c]];
+            }
+            if (r + 1 < SIZE && copy[r][c] !== copy[r + 1][c]) {
+              [copy[r][c], copy[r + 1][c]] = [copy[r + 1][c], copy[r][c]];
+              if (hasMatchAt(copy)) return true;
+              [copy[r][c], copy[r + 1][c]] = [copy[r + 1][c], copy[r][c]];
+            }
+          }
+        }
+        return false;
+      }
+
+      async function trySwap(r1, c1, r2, c2) {
+        if (busy || state.gameOver) return;
+        if (r2 < 0 || r2 >= SIZE || c2 < 0 || c2 >= SIZE) return;
+        if (Math.abs(r1 - r2) + Math.abs(c1 - c2) !== 1) return;
+
+        clearHint();
+        clearSelection();
+        busy = true;
+
+        const g1 = grid[r1][c1];
+        const g2 = grid[r2][c2];
+        if (!g1 || !g2) {
+          busy = false;
+          scheduleHint();
+          return;
+        }
+
+        // Scambia visivamente e in matrice
+        grid[r1][c1] = g2;
+        grid[r2][c2] = g1;
+        g1.el.classList.add("swapping");
+        g2.el.classList.add("swapping");
+        setGemTransform(g1, r2, c2);
+        setGemTransform(g2, r1, c1);
+        await delay(SWAP_MS);
+
+        const matches = findMatchesInTypes(currentTypeGrid());
+        if (!matches.length) {
+          // Scambio non valido: torna indietro
+          sfx.error();
+          grid[r1][c1] = g1;
+          grid[r2][c2] = g2;
+          setGemTransform(g1, r1, c1);
+          setGemTransform(g2, r2, c2);
+          await delay(SWAP_MS);
+          g1.el.classList.remove("swapping");
+          g2.el.classList.remove("swapping");
+          busy = false;
+          scheduleHint();
+          return;
+        }
+
+        if (state.mode === "tempo" && !state.timerStarted) {
+          state.timerStarted = true;
+          startCountdown();
+        }
+        if (state.mode === "mosse") {
+          state.movesLeft = Math.max(0, state.movesLeft - 1);
+          updateHud(1);
+        }
+
+        g1.el.classList.remove("swapping");
+        g2.el.classList.remove("swapping");
+        await resolveBoard();
+        busy = false;
+
+        if (pendingGameOver || (state.mode === "tempo" && state.timeLeft <= 0)) {
+          triggerGameOver("Tempo scaduto!");
+          return;
+        }
+        if (state.mode === "mosse" && state.movesLeft <= 0) {
+          triggerGameOver("Mosse finite!");
+          return;
+        }
+        scheduleHint();
+      }
+
+      function newGame(nextMode = null) {
+        closeEndModal();
+        stopCountdown();
+        clearHint();
+        clearSelection();
+        busy = false;
+        pendingGameOver = false;
+        if (nextMode && VALID_MODES.includes(nextMode)) state.mode = nextMode;
+        state.score = 0;
+        state.bestChain = 1;
+        state.timeLeft = TEMPO_SECONDS;
+        state.timerStarted = false;
+        state.movesLeft = MOSSE_LIMIT;
+        state.gameOver = false;
+        roundStartBest = state.bestByMode[state.mode] || 0;
+        let types;
+        let tries = 0;
+        do {
+          types = generateTypeGrid();
+          tries++;
+        } while (tries < 15 && !hasMoveInTypes(types));
+        renderNewGrid(types);
+        updateHud(1);
+        saveState();
+        scheduleHint();
+      }
+
+      function getCellFromPoint(clientX, clientY) {
+        const rect = boardEl.getBoundingClientRect();
+        const scale = rect.width / boardEl.offsetWidth || 1;
+        const x = (clientX - rect.left) / scale;
+        const y = (clientY - rect.top) / scale;
+        const step = cellSize + boardGap;
+        const c = Math.floor(x / step);
+        const r = Math.floor(y / step);
+        if (r < 0 || r >= SIZE || c < 0 || c >= SIZE) return null;
+        return { r, c };
+      }
+
+      // Pointer events (touch + mouse)
+      boardEl.addEventListener("pointerdown", (e) => {
+        if (e.pointerType === "mouse" && e.button !== 0) return;
+        if (busy || state.gameOver) return;
+        const cell = getCellFromPoint(e.clientX, e.clientY);
+        if (!cell) return;
+
+        clearHint();
+        scheduleHint();
+
+        drag = {
+          pointerId: e.pointerId,
+          r: cell.r,
+          c: cell.c,
+          startX: e.clientX,
+          startY: e.clientY,
+          fired: false
+        };
+        try { boardEl.setPointerCapture(e.pointerId); } catch (_) {}
+
+        if (selected) {
+          if (selected.r === cell.r && selected.c === cell.c) {
+            clearSelection();
+            drag.fired = true;
+          } else if (Math.abs(selected.r - cell.r) + Math.abs(selected.c - cell.c) === 1) {
+            const { r, c } = selected;
+            drag.fired = true;
+            trySwap(r, c, cell.r, cell.c);
+          } else {
+            selectCell(cell.r, cell.c);
+          }
+        } else {
+          selectCell(cell.r, cell.c);
+        }
+      });
+
+      boardEl.addEventListener("pointermove", (e) => {
+        if (!drag || e.pointerId !== drag.pointerId || drag.fired || busy) return;
+        const dx = e.clientX - drag.startX;
+        const dy = e.clientY - drag.startY;
+        const threshold = Math.max(16, cellSize * 0.28);
+        if (Math.hypot(dx, dy) < threshold) return;
+
+        drag.fired = true;
+        let dr = 0;
+        let dc = 0;
+        if (Math.abs(dx) > Math.abs(dy)) dc = dx > 0 ? 1 : -1;
+        else dr = dy > 0 ? 1 : -1;
+        trySwap(drag.r, drag.c, drag.r + dr, drag.c + dc);
+      });
+
+      function endDrag(e) {
+        if (!drag || e.pointerId !== drag.pointerId) return;
+        drag = null;
+      }
+
+      boardEl.addEventListener("pointerup", endDrag);
+      boardEl.addEventListener("pointercancel", endDrag);
+
+      // UI controls
+      newGameBtn.addEventListener("click", () => {
+        sfx.deal();
+        newGame();
+      });
+
+      soundBtn.addEventListener("click", () => {
+        state.sound = !state.sound;
+        updateHud(1);
+        saveState();
+      });
+
+      modeBtns.forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const mode = btn.dataset.mode;
+          if (mode === state.mode) return;
+          sfx.deal();
+          newGame(mode);
+        });
+      });
+
+      playAgainBtn.addEventListener("click", () => {
+        sfx.deal();
+        newGame();
+      });
+
+      window.addEventListener("keydown", (e) => {
+        if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA")) return;
+        const k = e.key.toLowerCase();
+        if (k === "n") {
+          sfx.deal();
+          newGame();
+        } else if (k === "h" && !busy && !state.gameOver) {
+          showHint();
+        }
+      });
+
+      window.addEventListener("resize", () => {
+        clearHint();
+        updateSizes();
+        window.Solitari.resizeConfetti(confettiCanvas);
+        scheduleHint();
+      });
+
+      // Init
+      loadState();
+      buildBgCells();
+      updateSizes();
+      roundStartBest = state.bestByMode[state.mode] || 0;
+      if (state.grid && !state.gameOver) {
+        renderNewGrid(state.grid);
+        if (!findValidMove()) shuffleBoard();
+        if (state.mode === "tempo" && state.timerStarted) {
+          if (state.timeLeft <= 0) {
+            newGame();
+          } else {
+            startCountdown();
+          }
+        }
+      } else {
+        newGame();
+      }
+      updateHud(1);
+      scheduleHint();
+    })();
+  </script>
+</body>
+</html>

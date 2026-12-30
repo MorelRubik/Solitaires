@@ -1,4 +1,6 @@
 (() => {
+  const APP_VERSION = "v18";
+
   const SUIT_META = {
     spades:   { symbol: "♠", color: "black" },
     hearts:   { symbol: "♥", color: "red" },
@@ -428,6 +430,40 @@
         "Tastiera: <kbd>N</kbd> nuova partita.",
       ],
     },
+    blocchi: {
+      icon: "◆",
+      title: "Blocchi",
+      goal: "Ruota e incastra i blocchi per completare righe orizzontali piene e fare più punti possibile.",
+      rules: [
+        "Ogni riga piena viene eliminata; più righe insieme (fino a 4 = Quadrupla) danno molti più punti.",
+        "Ogni 10 righe il livello aumenta e i blocchi scendono più velocemente.",
+        "Puoi mettere un blocco in <strong>Riserva</strong> una volta per turno.",
+        "Modalità iniziali: <strong>Facile</strong> (L1), <strong>Medio</strong> (L5), <strong>Difficile</strong> (L9).",
+      ],
+      controls: [
+        "Touch/iPad: usa i pulsanti in basso oppure fai swipe per muovere, tap per ruotare e swipe rapido giù per la caduta.",
+        "Tocca il riquadro <strong>Riserva</strong> per scambiare il blocco attivo.",
+        "Tastiera: <kbd>←</kbd> <kbd>→</kbd> <kbd>↓</kbd> o <kbd>WASD</kbd>, <kbd>↑</kbd>/<kbd>X</kbd> ruota, <kbd>Z</kbd> ruota opposto, <kbd>Spazio</kbd> caduta rapida, <kbd>C</kbd> riserva, <kbd>P</kbd> pausa, <kbd>N</kbd> nuova partita.",
+      ],
+    },
+    gemme: {
+      icon: "◆",
+      title: "Gemme",
+      goal: "Allinea 3 o più gemme uguali per fare il punteggio più alto.",
+      rules: [
+        "Scambia 2 gemme vicine per creare una fila orizzontale o verticale di 3+ gemme uguali.",
+        "Le gemme eliminate spariscono, quelle sopra scendono per gravità e nuove gemme compaiono in alto.",
+        "Combinazioni da 4+ gemme e reazioni a catena (cascade) assegnano molti più punti.",
+        "Dopo 5 secondi senza mosse, due gemme da scambiare vengono evidenziate con un'animazione.",
+        "Se non ci sono mosse possibili, la griglia viene rimescolata automaticamente.",
+        "Modalità: <strong>Tempo</strong> (default, 2:00 dalla prima mossa) e <strong>30 Mosse</strong>. Ogni modalità ha il suo record.",
+      ],
+      controls: [
+        "Tocca una gemma e poi una vicina, oppure trascina nella direzione desiderata.",
+        "Scegli in alto tra <strong>Tempo</strong> e <strong>30 Mosse</strong>.",
+        "Tastiera: <kbd>H</kbd> suggerimento, <kbd>N</kbd> nuova partita.",
+      ],
+    },
     dama: {
       icon: "◎",
       title: "Dama Italiana",
@@ -581,6 +617,7 @@
   registerServiceWorker();
 
   window.Solitari = {
+    VERSION: APP_VERSION,
     SUIT_META,
     RANK_LABELS,
     shuffle,
