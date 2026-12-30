@@ -1,4 +1,4 @@
-const CACHE_NAME = "giochi-v1.18.1";
+const CACHE_NAME = "giochi-v1.18.2";
 const ASSETS = [
   "./",
   "./index.html",
